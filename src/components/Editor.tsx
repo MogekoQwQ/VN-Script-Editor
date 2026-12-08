@@ -215,12 +215,13 @@ export function Editor(props: EditorProps) {
 
   useLayoutEffect(() => {
     if (!scrollRequest || completedScrollRequest.current === scrollRequest.requestKey) return
+    if (!virtualRows.length || !scrollElementRef.current?.clientHeight) return
     if (hidden.has(scrollRequest.lineId)) { reveal(scrollRequest.lineId); return }
     const index = visibleIndexes.get(scrollRequest.lineId)
     if (index === undefined) return
     completedScrollRequest.current = scrollRequest.requestKey
     virtualizer.scrollToIndex(index, { align: "center" })
-  }, [scrollRequest, hidden, visibleIndexes])
+  }, [scrollRequest, hidden, visibleIndexes, virtualRows])
 
   useLayoutEffect(() => {
     if (!focusRequest || completedFocusRequest.current === focusRequest.requestKey) return

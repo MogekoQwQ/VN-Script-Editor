@@ -2,12 +2,18 @@ import { memo, useMemo, useState } from "react"
 import type { ScriptLine } from "../types"
 import { getHeadingLevel } from "../utils/lineTypes"
 import type { ScriptStructure } from "../utils/scriptStructure"
+import { loadEditorUiState } from "../utils/editorUiStorage"
+import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
 type OutlineProps = { lines: ScriptLine[]; structure: ScriptStructure; activeLineId: string | null; onSelectLine: (lineId: string) => void; isCollapsed: boolean; onToggleCollapsed: () => void }
 type OutlineNode = { id: string; title: string; depth: number; level?: number; children: OutlineNode[] }
 
 function OutlineComponent({ lines, structure, activeLineId, onSelectLine, isCollapsed, onToggleCollapsed }: OutlineProps) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    const validIds = new Set(structure.blocks.map((block) => block.id))
+    return new Set(loadEditorUiState().collapsedOutlineIds.filter((id) => validIds.has(id)))
+  })
+  useEditorUiCache({ collapsedOutlineIds: [...collapsed] })
   const tree = useMemo(() => {
     const roots: OutlineNode[] = []
     const headings: { level: number; node: OutlineNode }[] = []

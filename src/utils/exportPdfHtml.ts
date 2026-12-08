@@ -8,7 +8,7 @@ export type PdfExportOptions = {
 }
 
 const NOTE_LABEL = "\u3010\u5907\u6ce8\u3011"
-const PREVIEW_TITLE = "PDF \u9605\u8bfb\u7a3f\u9884\u89c8"
+const PREVIEW_TITLE = "PDF阅读稿预览"
 const PRINT_BUTTON_TEXT = "\u6253\u5370 / \u4fdd\u5b58\u4e3a PDF"
 const CLOSE_BUTTON_TEXT = "\u5173\u95ed"
 const PRINT_HINT_TEXT =
@@ -97,7 +97,7 @@ export function buildPrintableHtml(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(PREVIEW_TITLE)}</title>
+    <title>${escapeHtml(project.title.trim() || "未命名项目")}-${escapeHtml(PREVIEW_TITLE)}</title>
     <style>
       @page {
         size: A4;

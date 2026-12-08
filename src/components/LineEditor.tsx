@@ -125,7 +125,7 @@ function LineEditorComponent(props: LineEditorProps) {
             if (event.key === "Tab") { event.preventDefault(); onSwitchTextField(line.id, "speaker"); return }
             if (event.key === "ArrowDown" && filteredSpeakerOptions.length > 0) { event.preventDefault(); setIsAutocompleteOpen(true); setHighlightedIndex((index) => (index + 1) % filteredSpeakerOptions.length); return }
             if (event.key === "ArrowUp" && filteredSpeakerOptions.length > 0) { event.preventDefault(); setIsAutocompleteOpen(true); setHighlightedIndex((index) => index === 0 ? filteredSpeakerOptions.length - 1 : index - 1); return }
-            if (event.key === "Escape" && isAutocompleteOpen) { event.preventDefault(); setIsAutocompleteOpen(false); return }
+            if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return }
             if (event.key === "Enter") {
               if (isAutocompleteOpen && filteredSpeakerOptions[highlightedIndex]) { event.preventDefault(); applySpeakerOption(filteredSpeakerOptions[highlightedIndex].displayName); return }
               event.preventDefault(); commitSpeaker(); onInsertBelow(line.id, "speaker")
@@ -145,6 +145,7 @@ function LineEditorComponent(props: LineEditorProps) {
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.keyCode === 229) return
             if (event.key === "Tab") { event.preventDefault(); onSwitchTextField(line.id, "content"); return }
+            if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return }
             if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); onSpeakerCommit(line.id); onEndTextEdit(); onInsertBelow(line.id, "speaker") }
           }} /> : <div className="line-content-display line-content-field" role="textbox" aria-label="脚本内容" aria-readonly="true" aria-disabled={isEndMenu} tabIndex={-1}
             onPointerDown={(event) => event.stopPropagation()}

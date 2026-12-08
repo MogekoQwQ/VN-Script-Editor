@@ -41,6 +41,8 @@ import {
 import { isRoleSpeaker } from "./utils/lineTypes"
 import { parseScriptStructure } from "./utils/scriptStructure"
 import { getStatisticsRange, ProjectStatsIndex } from "./utils/stats"
+import { loadEditorUiState, resolveCachedFocus, saveEditorUiState } from "./utils/editorUiStorage"
+import { useEditorUiCache } from "./hooks/useEditorUiCache"
 
 type SaveStatus = "idle" | "saving" | "saved" | "error"
 type FocusTarget = FocusRequest | null
@@ -210,18 +212,20 @@ function replaceAllOccurrences(value: string, query: string, replacement: string
 
 export default function App() {
   const [initialProjectState] = useState(loadInitialProjectState)
+  const [initialUiState] = useState(loadEditorUiState)
   const [project, setProject] = useState<VNProject>(initialProjectState.project)
   const [undoStack, setUndoStack] = useState<VNProject[]>([])
   const [redoStack, setRedoStack] = useState<VNProject[]>([])
-  const initialLineId = initialProjectState.project.lines[0]?.id ?? null
+  const initialLineId = resolveCachedFocus(initialProjectState.project.lines, initialUiState.activeLineId)
   const [activeLineId, setActiveLineId] = useState<string | null>(initialLineId)
   const [lastFocusedLineId, setLastFocusedLineId] = useState<string | null>(initialLineId)
   const [typewriterMode, setTypewriterMode] = useState(false)
-  const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(false)
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(initialUiState.outlineCollapsed)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(initialUiState.sidebarCollapsed)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
   const [focusRequest, setFocusRequest] = useState<FocusTarget>(null)
-  const [scrollRequest, setScrollRequest] = useState<ScrollTarget>(null)
+  const [scrollRequest, setScrollRequest] = useState<ScrollTarget>(() => initialLineId && initialLineId !== initialProjectState.project.lines[0]?.id ? { lineId: initialLineId, requestKey: createLineId() } : null)
+  useEditorUiCache({ outlineCollapsed: isOutlineCollapsed, sidebarCollapsed: isSidebarCollapsed, activeLineId })
   const [lineRangeSelection, setLineRangeSelection] = useState<LineRangeSelection | null>(
     initialLineId ? { anchorLineId: initialLineId, focusLineId: initialLineId } : null
   )
@@ -489,6 +493,7 @@ export default function App() {
 
   const [editorSession, setEditorSession] = useState(0)
   const replaceProjectState = (nextProject: VNProject, saveMessage: string) => {
+    saveEditorUiState({ collapsedOutlineIds: [], activeLineId: nextProject.lines[0]?.id ?? null })
     setEditorSession((session) => session + 1)
     pendingEditSnapshotRef.current = null
     setProjectDirect(nextProject)
@@ -1237,6 +1242,12 @@ const handleInsertPlainText = ({
           searchInputRef.current?.focus()
           searchInputRef.current?.select()
         })
+        return
+      }
+
+      if (event.key === "Escape" && targetIsEditable) {
+        event.preventDefault()
+        ;(event.target as HTMLElement).blur()
         return
       }
 

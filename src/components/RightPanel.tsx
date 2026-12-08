@@ -9,6 +9,8 @@ import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
 import type { SearchScope } from "../utils/search"
 import type { RangeStats, StatsSnapshot } from "../utils/stats"
+import { loadEditorUiState, type SidebarSectionKey } from "../utils/editorUiStorage"
+import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
 type RightPanelProps = {
   statistics: StatsSnapshot
@@ -63,14 +65,7 @@ type RightPanelProps = {
   onSearchFocusChange: (focused: boolean) => void
 }
 
-type SectionKey =
-  | "save"
-  | "characters"
-  | "settings"
-  | "plainTextInsert"
-  | "search"
-  | "export"
-  | "about"
+type SectionKey = SidebarSectionKey
 
 type SectionProps = {
   title: string
@@ -158,15 +153,8 @@ export function RightPanel({
   const [editorFontSizeInput, setEditorFontSizeInput] = useState(
     String(project.settings.editorFontSize ?? 16)
   )
-  const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>({
-    save: true,
-    characters: true,
-    settings: true,
-    plainTextInsert: false,
-    search: false,
-    export: false,
-    about: false
-  })
+  const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
+  useEditorUiCache({ sidebarSections: openSections })
 
   useLayoutEffect(() => {
     if (searchFocusRequest > 0) setOpenSections((sections) => ({ ...sections, search: true }))
@@ -211,10 +199,11 @@ export function RightPanel({
 
   return (
     <aside className={`panel panel-sidebar right-panel ${isCollapsed ? "is-collapsed" : ""}`}>
-      <div className="panel-header panel-collapse-header"><h2>工具</h2>
+      <div className="panel-header panel-collapse-header">
         <button type="button" className="panel-collapse-toggle" aria-label={isCollapsed ? "展开右侧面板" : "收起右侧面板"} aria-expanded={!isCollapsed} aria-controls="sidebar-content" onClick={onToggleCollapsed}>
           <span className="collapse-arrow-side" aria-hidden="true">{isCollapsed ? "‹" : "›"}</span><span className="collapse-arrow-top" aria-hidden="true">{isCollapsed ? "▾" : "▴"}</span><span className="panel-restore-label">工具</span>
         </button>
+        <h2>工具</h2>
       </div>
       <div id="sidebar-content" className="sidebar-contents" hidden={isCollapsed}>
       <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")}>
