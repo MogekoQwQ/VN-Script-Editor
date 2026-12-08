@@ -121,6 +121,7 @@ function LineEditorComponent(props: LineEditorProps) {
           onFocus={() => { setIsSpeakerFocused(true); setIsAutocompleteOpen(line.speaker.trim() !== ""); onBeginTextEdit(); onTextEditFocus(line.id) }}
           onBlur={() => { setIsSpeakerFocused(false); setIsAutocompleteOpen(false); commitSpeaker() }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return
             if (event.key === "Tab") { event.preventDefault(); onSwitchTextField(line.id, "speaker"); return }
             if (event.key === "ArrowDown" && filteredSpeakerOptions.length > 0) { event.preventDefault(); setIsAutocompleteOpen(true); setHighlightedIndex((index) => (index + 1) % filteredSpeakerOptions.length); return }
             if (event.key === "ArrowUp" && filteredSpeakerOptions.length > 0) { event.preventDefault(); setIsAutocompleteOpen(true); setHighlightedIndex((index) => index === 0 ? filteredSpeakerOptions.length - 1 : index - 1); return }
@@ -142,6 +143,7 @@ function LineEditorComponent(props: LineEditorProps) {
           onChange={(event) => { onBeginTextEdit(); onContentChange(line.id, event.target.value); resizeTextarea(event.target) }}
           onFocus={() => { onBeginTextEdit(); onTextEditFocus(line.id) }} onBlur={onEndTextEdit}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return
             if (event.key === "Tab") { event.preventDefault(); onSwitchTextField(line.id, "content"); return }
             if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); onSpeakerCommit(line.id); onEndTextEdit(); onInsertBelow(line.id, "speaker") }
           }} /> : <div className="line-content-display line-content-field" role="textbox" aria-label="脚本内容" aria-readonly="true" aria-disabled={isEndMenu} tabIndex={-1}

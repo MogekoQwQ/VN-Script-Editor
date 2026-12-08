@@ -6,7 +6,7 @@ import { RightPanel } from "./components/RightPanel"
 import type { PlainTextInsertMode } from "./components/PlainTextInsertPanel"
 import { defaultProject } from "./data/defaultProject"
 import type { CharacterMap, CharacterProfile, ScriptLine, VNProject } from "./types"
-import { areProjectsEqual, cloneProject, pushHistorySnapshot, resolveHistoryFocus } from "./utils/history"
+import { areProjectsEqual, cloneProject, getProjectHistoryAction, pushHistorySnapshot, resolveHistoryFocus } from "./utils/history"
 import { createLineId } from "./utils/ids"
 import {
   pasteClipboardLines,
@@ -1185,18 +1185,7 @@ const handleInsertPlainText = ({
   }
 
   const performUndo = () => {
-    const pendingSnapshot = pendingEditSnapshotRef.current
-
-    if (pendingSnapshot && !areProjectsEqual(pendingSnapshot, projectRef.current)) {
-      setRedoHistory(
-        pushHistorySnapshot(redoStackRef.current, createHistorySnapshot())
-      )
-      pendingEditSnapshotRef.current = null
-      restoreHistoryProject(pendingSnapshot)
-      return
-    }
-
-    pendingEditSnapshotRef.current = null
+    finalizePendingEdit()
     if (undoStackRef.current.length === 0) {
       return
     }
@@ -1214,10 +1203,7 @@ const handleInsertPlainText = ({
   }
 
   const performRedo = () => {
-    if (pendingEditSnapshotRef.current && !areProjectsEqual(pendingEditSnapshotRef.current, projectRef.current)) {
-      finalizePendingEdit()
-      return
-    }
+    finalizePendingEdit()
     if (redoStackRef.current.length === 0) {
       return
     }
@@ -1237,6 +1223,7 @@ const handleInsertPlainText = ({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return
       const isShortcutPressed = event.ctrlKey || event.metaKey
       const targetIsEditable = isEditableElement(event.target)
       const shortcutKey = event.key.toLowerCase()
@@ -1253,21 +1240,15 @@ const handleInsertPlainText = ({
         return
       }
 
-      if (isShortcutPressed && shortcutKey === "z") {
+      const historyAction = getProjectHistoryAction(event, targetIsEditable)
+      if (historyAction) {
         event.preventDefault()
-
-        if (event.shiftKey) {
+        if (historyAction === "redo") {
           performRedo()
         } else {
           performUndo()
         }
 
-        return
-      }
-
-      if (isShortcutPressed && shortcutKey === "y") {
-        event.preventDefault()
-        performRedo()
         return
       }
 

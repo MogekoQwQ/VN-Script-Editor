@@ -3,6 +3,17 @@ import type { LineRangeSelection } from "./lineOperations"
 
 export const MAX_HISTORY = 100
 
+export function getProjectHistoryAction(
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "isComposing" | "defaultPrevented">,
+  targetIsEditable: boolean
+): "undo" | "redo" | null {
+  // Never fall through to project history when a native text field has no local history.
+  if (targetIsEditable || event.isComposing || event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) return null
+  const key = event.key.toLowerCase()
+  if (key === "z") return event.shiftKey ? "redo" : "undo"
+  return key === "y" ? "redo" : null
+}
+
 export function resolveHistoryFocus(
   restored: VNProject,
   previous: VNProject,

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Native text history reference</title></head>
+<body>
+  <h1>Native text history reference</h1>
+  <p>Compare text undo and redo here with the editor. No application history handlers.</p>
+  <label>Reference text <textarea id="reference" rows="6" cols="60">Original text.</textarea></label>
+  <p><output id="events" aria-live="polite"></output></p>
+  <script>
+    document.querySelector('#reference').addEventListener('input', (event) => {
+      document.querySelector('#events').textContent = `Input: ${event.inputType}; trusted: ${event.isTrusted}`;
+    });
+  </script>
+</body>
+</html>
