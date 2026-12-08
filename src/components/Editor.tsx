@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
+import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual"
+import { useScrollbarDrag } from "../hooks/useScrollbarDrag"
 import { estimateRowHeight } from "../utils/rowHeight"
 import type { CharacterMap, ScriptLine } from "../types"
 import type { LineRangeSelection } from "../utils/lineOperations"
@@ -62,6 +63,7 @@ export function Editor(props: EditorProps) {
   const contentInputRefs = useRef<Record<string, HTMLTextAreaElement | null>>({})
   const scrollElementRef = useRef<HTMLDivElement | null>(null)
   const paperRef = useRef<HTMLDivElement | null>(null)
+  const scrollbarLockedRef = useRef(false)
   const [editingTarget, setEditingTarget] = useState<{ lineId: string; field: FocusField } | null>(null)
   const endTextEditRef = useRef(onEndTextEdit)
   endTextEditRef.current = onEndTextEdit
@@ -138,12 +140,17 @@ export function Editor(props: EditorProps) {
     getScrollElement: () => scrollElementRef.current,
     getItemKey,
     rangeExtractor,
+    scrollToFn: (offset, options, instance) => {
+      if (!scrollbarLockedRef.current) elementScroll(offset, options, instance)
+    },
     estimateSize: (index) => estimateRowHeight(visibleLines[index], editorFontSize, readingWrapChars,
       Math.max(40, geometry.width - (geometry.viewportWidth <= 640 ? 48 : geometry.viewportWidth <= 960 ? 146 : 196))),
     overscan: 10,
     scrollMargin: geometry.offset,
     useAnimationFrameWithResizeObserver: true
   })
+  const { surfaceHeight, isScrollbarDragging, finishScrollbarDrag } = useScrollbarDrag(scrollElementRef, virtualizer, scrollbarLockedRef)
+  useLayoutEffect(() => { finishScrollbarDrag() }, [visibleLines, geometry.width, editorFontSize, readingWrapChars, finishScrollbarDrag])
   const virtualRows = virtualizer.getVirtualItems()
   useLayoutEffect(() => {
     const scroll = scrollElementRef.current
@@ -287,14 +294,14 @@ export function Editor(props: EditorProps) {
       <BatchToolbar hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
       <div className="editor-scroll-area" ref={scrollElementRef} onWheel={() => virtualizer.cancelScroll()} onTouchStart={() => virtualizer.cancelScroll()} onPointerDownCapture={() => virtualizer.cancelScroll()}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
-        <div className="virtual-script-surface" style={{ height: virtualizer.getTotalSize() }}>
+        <div className={`virtual-script-surface${isScrollbarDragging ? " is-scrollbar-dragging" : ""}`} style={{ height: surfaceHeight }}>
         {virtualRows.map((virtualRow) => {
           const line = visibleLines[virtualRow.index]
           const block = foldableBlocks.get(line.id)
           const normalizedSpeaker = line.speaker.trim()
           const profile = characters[normalizedSpeaker]
           const speakerColor = isCharacterSpeakerName(normalizedSpeaker) ? resolveCharacterColor(profile?.color ?? DEFAULT_CHARACTER_COLOR) : undefined
-          return <div key={line.id} data-index={virtualRow.index} ref={virtualizer.measureElement} className="virtual-script-row" style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
+          return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className="virtual-script-row" style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
             <LineEditor line={line} editingField={editingTarget?.lineId === line.id ? editingTarget.field : null} onRequestEdit={requestEdit} speakerColor={speakerColor} speakerOptions={speakerOptions}
             readingWrapChars={readingWrapChars} editorFontSize={editorFontSize}
             onSpeakerChange={onSpeakerChange} onSpeakerCommit={onSpeakerCommit} onContentChange={onContentChange}

@@ -297,6 +297,7 @@ code {
 }
 
 .virtual-script-surface { position: relative; width: 100%; }
+.virtual-script-surface.is-scrollbar-dragging { overflow: clip; }
 .virtual-script-row { position: absolute; top: 0; left: 0; width: 100%; display: flow-root; padding-bottom: 0.05rem; }
 .virtual-script-row:focus-within { z-index: 2; }
 .line-content-display { margin: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; }
