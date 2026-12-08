@@ -1,6 +1,9 @@
 import { type KeyboardEvent, type Ref } from "react"
+import type { SearchScope } from "../utils/search"
 
 type SearchReplacePanelProps = {
+  searchScope: SearchScope
+  onSearchScopeChange: (scope: SearchScope) => void
   searchQuery: string
   replaceValue: string
   matchCount: number
@@ -27,6 +30,8 @@ const TEXT = {
 }
 
 export function SearchReplacePanel({
+  searchScope,
+  onSearchScopeChange,
   searchQuery,
   replaceValue,
   matchCount,
@@ -88,6 +93,11 @@ export function SearchReplacePanel({
         onFocusChange(false)
       }}
     >
+      <div className="search-scope" role="group" aria-label="查找范围">
+        <span>查找范围</span>
+        <label><input type="checkbox" checked={searchScope.speaker} onChange={(event) => onSearchScopeChange({ ...searchScope, speaker: event.target.checked })} />说话人</label>
+        <label><input type="checkbox" checked={searchScope.content} onChange={(event) => onSearchScopeChange({ ...searchScope, content: event.target.checked })} />内容</label>
+      </div>
       <div className="panel-field search-input-row">
         <span className="panel-field-label">{TEXT.find}</span>
         <input

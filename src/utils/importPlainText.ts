@@ -10,6 +10,7 @@ export type PlainTextPatternOptions = {
   hashMatch: HashMatchMode
   trimLines: boolean
   skipEmptyLines: boolean
+  internalBranchMarkers: boolean
 }
 
 export type PlainTextParseStats = {
@@ -47,7 +48,8 @@ export const DEFAULT_PLAIN_TEXT_OPTIONS: PlainTextPatternOptions = {
   speakerMatch: "chinese-colon",
   hashMatch: "note-and-internal-heading",
   trimLines: true,
-  skipEmptyLines: true
+  skipEmptyLines: true,
+  internalBranchMarkers: true
 }
 
 function createScriptLine(speaker: string, content: string): ScriptLine {
@@ -96,8 +98,6 @@ function parseHashLine(line: string, mode: HashMatchMode): ParsedLine | null {
   }
 
   if (mode === "note-and-internal-heading") {
-    const marker = line.match(/^(#menu|#option|#endmenu)(?:[\t ]+|$)(.*)$/u)
-    if (marker) return { line: createScriptLine(marker[1], marker[2]), originalText: line, kind: "note" }
     const headingMatch = line.match(/^#([1-4])(?:[\t ]+|$)(.*)$/u)
     if (headingMatch) {
       return {
@@ -210,7 +210,11 @@ export function parsePlainTextToLines(text: string, options: PlainTextPatternOpt
   rawLines.forEach((rawLine) => {
     const line = normalizeLine(rawLine, merged.trimLines)
     if (merged.skipEmptyLines && line === "") return
-    const parsed = parseHashLine(line, merged.hashMatch) ?? parseSpeakerLine(line, merged.speakerMatch) ?? {
+    const marker = merged.internalBranchMarkers ? line.match(/^(#menu|#option|#endmenu)(?:[\t ]+|$)(.*)$/u) : null
+    const branch: ParsedLine | null = marker ? {
+      line: createScriptLine(marker[1], marker[2]), originalText: line, kind: "note"
+    } : null
+    const parsed = branch ?? parseHashLine(line, merged.hashMatch) ?? parseSpeakerLine(line, merged.speakerMatch) ?? {
       line: createScriptLine("", line), originalText: line, kind: "narration" as const
     }
     parsedLines.push(parsed)

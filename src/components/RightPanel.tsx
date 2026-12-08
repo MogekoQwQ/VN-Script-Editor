@@ -7,8 +7,11 @@ import { PlainTextInsertPanel, type PlainTextInsertMode } from "./PlainTextInser
 import { SavePanel } from "./SavePanel"
 import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
+import type { SearchScope } from "../utils/search"
 
 type RightPanelProps = {
+  searchScope: SearchScope
+  onSearchScopeChange: (scope: SearchScope) => void
   isCollapsed: boolean
   searchFocusRequest: number
   onToggleCollapsed: () => void
@@ -101,6 +104,8 @@ function Section({ title, open, onToggle, children }: SectionProps) {
 }
 
 export function RightPanel({
+  searchScope,
+  onSearchScopeChange,
   isCollapsed,
   searchFocusRequest,
   onToggleCollapsed,
@@ -311,6 +316,8 @@ export function RightPanel({
         onToggle={() => toggleSection("search")}
       >
         <SearchReplacePanel
+          searchScope={searchScope}
+          onSearchScopeChange={onSearchScopeChange}
           searchQuery={searchQuery}
           replaceValue={replaceValue}
           matchCount={searchMatchCount}

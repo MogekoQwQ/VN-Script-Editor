@@ -30,7 +30,7 @@ import {
 } from "./utils/projectStorage"
 import { validateProjectLike } from "./utils/projectValidation"
 import { buildTimestampedFilename } from "./utils/filenames"
-import { findMatches, type SearchMatch } from "./utils/search"
+import { DEFAULT_SEARCH_SCOPE, findMatches, type SearchMatch, type SearchScope } from "./utils/search"
 import {
   createDefaultCharacterProfile,
   ensureCharacterProfile,
@@ -235,6 +235,7 @@ export default function App() {
       : "\u672a\u4fdd\u5b58"
   )
   const [searchQuery, setSearchQuery] = useState("")
+  const [searchScope, setSearchScope] = useState<SearchScope>(DEFAULT_SEARCH_SCOPE)
   const [replaceValue, setReplaceValue] = useState("")
   const [currentSearchMatchIndex, setCurrentSearchMatchIndex] = useState(-1)
   const [searchStatusText, setSearchStatusText] = useState("")
@@ -267,8 +268,8 @@ export default function App() {
       return []
     }
 
-    return findMatches(project.lines, searchQuery)
-  }, [project.lines, searchQuery])
+    return findMatches(project.lines, searchQuery, searchScope)
+  }, [project.lines, searchQuery, searchScope])
   const shouldShowSearchHighlight = isSearchFocused && searchQuery.trim() !== ""
   const currentSearchMatch =
     currentSearchMatchIndex >= 0 && currentSearchMatchIndex < searchMatches.length
@@ -507,7 +508,7 @@ export default function App() {
   }
 
   const syncSearchAfterProjectChange = (statusText: string) => {
-    const nextMatches = findMatches(projectRef.current.lines, searchQuery)
+    const nextMatches = findMatches(projectRef.current.lines, searchQuery, searchScope)
 
     if (nextMatches.length === 0) {
       setCurrentSearchMatchIndex(-1)
@@ -1112,8 +1113,8 @@ const handleInsertPlainText = ({
       let nextCharacters = currentProject.characters
 
       const nextLines = currentProject.lines.map((line) => {
-        const speakerResult = replaceAllOccurrences(line.speaker, searchQuery, replaceValue)
-        const contentResult = replaceAllOccurrences(line.content, searchQuery, replaceValue)
+        const speakerResult = searchScope.speaker ? replaceAllOccurrences(line.speaker, searchQuery, replaceValue) : { value: line.speaker, count: 0 }
+        const contentResult = searchScope.content ? replaceAllOccurrences(line.content, searchQuery, replaceValue) : { value: line.content, count: 0 }
 
         if (speakerResult.count === 0 && contentResult.count === 0) {
           return line
@@ -1286,7 +1287,7 @@ const handleInsertPlainText = ({
         return
       }
 
-      if ((event.key === "Delete" || event.key === "Backspace") && lineRangeSelectionRef.current) {
+      if (event.key === "Delete" && lineRangeSelectionRef.current) {
         event.preventDefault()
         handleDeleteRange()
         return
@@ -1323,7 +1324,8 @@ const handleInsertPlainText = ({
         editorFontSize={project.settings.editorFontSize}
         lineRangeSelection={lineRangeSelection}
         activeLineId={activeLineId}
-        searchMatchLineId={shouldShowSearchHighlight ? currentSearchMatch?.lineId ?? null : null}
+        searchMatches={searchMatches}
+        showSearchHighlights={shouldShowSearchHighlight}
         typewriterMode={typewriterMode}
         focusRequest={focusRequest}
         scrollRequest={scrollRequest}
@@ -1348,6 +1350,8 @@ const handleInsertPlainText = ({
       />
 
       <RightPanel
+        searchScope={searchScope}
+        onSearchScopeChange={(scope) => { setSearchScope(scope); setCurrentSearchMatchIndex(-1); setSearchStatusText("") }}
         searchFocusRequest={searchFocusRequest}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapsed={() => setIsSidebarCollapsed((collapsed) => !collapsed)}

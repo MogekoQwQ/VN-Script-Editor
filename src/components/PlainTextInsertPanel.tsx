@@ -89,6 +89,7 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
       {hashOptions.map(([value, label]) => <label key={value} className="plain-text-insert-check"><input type="radio" name="hash-match" checked={options.hashMatch === value} onChange={() => setOptions((current) => ({ ...current, hashMatch: value }))} /><span>{label}</span></label>)}
     </fieldset>
     <fieldset className="plain-text-insert-options"><legend>{TEXT.extraOptions}</legend>
+      <label className="plain-text-insert-check"><input type="checkbox" checked={options.internalBranchMarkers} onChange={(event) => setOptions((current) => ({ ...current, internalBranchMarkers: event.target.checked }))} /><span>识别内部分支标记</span></label>
       <label className="plain-text-insert-check"><input type="checkbox" checked={options.skipEmptyLines} onChange={(event) => setOptions((current) => ({ ...current, skipEmptyLines: event.target.checked }))} /><span>{TEXT.skipEmptyLines}</span></label>
       <label className="plain-text-insert-check"><input type="checkbox" checked={options.trimLines} onChange={(event) => setOptions((current) => ({ ...current, trimLines: event.target.checked }))} /><span>{TEXT.trimLines}</span></label>
     </fieldset>

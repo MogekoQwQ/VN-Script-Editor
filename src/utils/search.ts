@@ -7,6 +7,9 @@ export type SearchMatch = {
   end: number
 }
 
+export type SearchScope = { speaker: boolean; content: boolean }
+export const DEFAULT_SEARCH_SCOPE: SearchScope = { speaker: true, content: true }
+
 function collectMatches(
   lineId: string,
   field: "speaker" | "content",
@@ -42,13 +45,13 @@ function collectMatches(
   return matches
 }
 
-export function findMatches(lines: ScriptLine[], query: string): SearchMatch[] {
+export function findMatches(lines: ScriptLine[], query: string, scope: SearchScope = DEFAULT_SEARCH_SCOPE): SearchMatch[] {
   if (!query) {
     return []
   }
 
   return lines.flatMap((line) => [
-    ...collectMatches(line.id, "speaker", line.speaker, query),
-    ...collectMatches(line.id, "content", line.content, query)
+    ...(scope.speaker ? collectMatches(line.id, "speaker", line.speaker, query) : []),
+    ...(scope.content ? collectMatches(line.id, "content", line.content, query) : [])
   ])
 }

@@ -5,6 +5,8 @@ import { getHeadingLevel, isNarrationSpeaker, isNoteSpeaker } from "../utils/lin
 import type { FocusField } from "./Editor"
 import { SpeakerAutocomplete } from "./SpeakerAutocomplete"
 import { observeTextareaWidth, resizeTextarea } from "../utils/textareaLayout"
+import type { SearchMatch } from "../utils/search"
+import { SearchHighlightedText } from "./SearchHighlightedText"
 
 type LineEditorProps = {
   line: ScriptLine
@@ -29,7 +31,7 @@ type LineEditorProps = {
   onInsertBelow: (lineId: string, focusField: FocusField, source?: ScriptLine | null) => void
   onSwitchTextField: (lineId: string, currentField: FocusField) => void
   isActive: boolean
-  isSearchCurrent: boolean
+  searchMatches: SearchMatch[]
   isDimmed: boolean
   isRangeSelected: boolean
   speakerInputRef?: Ref<HTMLInputElement>
@@ -65,7 +67,7 @@ function LineEditorComponent(props: LineEditorProps) {
     line, editingField, onRequestEdit, speakerColor, speakerOptions, readingWrapChars, editorFontSize,
     onSpeakerChange, onSpeakerCommit, onContentChange, onBeginTextEdit, onEndTextEdit,
     onTextEditFocus, onBlankLineClick, onGutterPointerDown, onInsertBelow, onSwitchTextField,
-    isActive, isSearchCurrent, isDimmed, isRangeSelected, speakerInputRef, contentInputRef
+    isActive, searchMatches, isDimmed, isRangeSelected, speakerInputRef, contentInputRef
   } = props
   const [isSpeakerFocused, setIsSpeakerFocused] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
@@ -96,7 +98,7 @@ function LineEditorComponent(props: LineEditorProps) {
   }
   return (
     <div data-script-line-id={line.id}
-      className={["line-editor", `line-${variant}`, isActive ? "is-active" : "", isSearchCurrent ? "is-search-current" : "", isRangeSelected ? "is-range-selected" : "", isDimmed ? "is-dimmed" : ""].filter(Boolean).join(" ")}
+      className={["line-editor", `line-${variant}`, isActive ? "is-active" : "", isRangeSelected ? "is-range-selected" : "", isDimmed ? "is-dimmed" : ""].filter(Boolean).join(" ")}
       onPointerDown={(event) => {
         const target = event.target as HTMLElement
         if (target.closest("input, textarea, button, .speaker-autocomplete")) return
@@ -130,7 +132,7 @@ function LineEditorComponent(props: LineEditorProps) {
           }} /> : <div className="line-speaker-display" role="textbox" aria-label="说话人" aria-readonly="true" tabIndex={-1}
             style={speakerColor ? { color: speakerColor } : undefined}
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => requestEdit(event, "speaker", line.speaker)}>{line.speaker || "\u00a0"}</div>}
+            onClick={(event) => requestEdit(event, "speaker", line.speaker)}><SearchHighlightedText text={line.speaker || "\u00a0"} matches={searchMatches} field="speaker" /></div>}
         {isSpeakerFocused && isAutocompleteOpen && filteredSpeakerOptions.length > 0 ? <SpeakerAutocomplete options={filteredSpeakerOptions} highlightedIndex={highlightedIndex} onHover={setHighlightedIndex} onSelect={(option) => applySpeakerOption(option.displayName)} /> : null}
       </div>
       <div className="line-content-cell">
@@ -144,7 +146,7 @@ function LineEditorComponent(props: LineEditorProps) {
             if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); onSpeakerCommit(line.id); onEndTextEdit(); onInsertBelow(line.id, "speaker") }
           }} /> : <div className="line-content-display line-content-field" role="textbox" aria-label="脚本内容" aria-readonly="true" aria-disabled={isEndMenu} tabIndex={-1}
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => { if (!isEndMenu) requestEdit(event, "content", line.content) }}>{line.content || (isEndMenu ? "\u00a0" : <span className="line-content-placeholder">输入脚本内容</span>)}</div>}
+            onClick={(event) => { if (!isEndMenu) requestEdit(event, "content", line.content) }}>{line.content ? <SearchHighlightedText text={line.content} matches={searchMatches} field="content" /> : (isEndMenu ? "\u00a0" : <span className="line-content-placeholder">输入脚本内容</span>)}</div>}
       </div>
     </div>
   )
@@ -153,7 +155,7 @@ function LineEditorComponent(props: LineEditorProps) {
 function areLineEditorPropsEqual(previousProps: LineEditorProps, nextProps: LineEditorProps) {
   if (previousProps.editingField !== nextProps.editingField) return false
   if (previousProps.foldable !== nextProps.foldable || previousProps.collapsed !== nextProps.collapsed || previousProps.foldSummary !== nextProps.foldSummary || previousProps.onToggleFold !== nextProps.onToggleFold) return false
-  return previousProps.line === nextProps.line && previousProps.speakerColor === nextProps.speakerColor && previousProps.speakerOptions === nextProps.speakerOptions && previousProps.readingWrapChars === nextProps.readingWrapChars && previousProps.editorFontSize === nextProps.editorFontSize && previousProps.isActive === nextProps.isActive && previousProps.isSearchCurrent === nextProps.isSearchCurrent && previousProps.isDimmed === nextProps.isDimmed && previousProps.isRangeSelected === nextProps.isRangeSelected
+  return previousProps.line === nextProps.line && previousProps.speakerColor === nextProps.speakerColor && previousProps.speakerOptions === nextProps.speakerOptions && previousProps.readingWrapChars === nextProps.readingWrapChars && previousProps.editorFontSize === nextProps.editorFontSize && previousProps.isActive === nextProps.isActive && previousProps.searchMatches === nextProps.searchMatches && previousProps.isDimmed === nextProps.isDimmed && previousProps.isRangeSelected === nextProps.isRangeSelected
 }
 
 export const LineEditor = memo(LineEditorComponent, areLineEditorPropsEqual)

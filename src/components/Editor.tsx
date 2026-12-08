@@ -9,6 +9,9 @@ import { buildSpeakerSuggestions, getActiveSpeakers } from "../utils/characters"
 import { BatchToolbar } from "./BatchToolbar"
 import { LineEditor } from "./LineEditor"
 import { hiddenLineIds, revealLineIndices, type ScriptStructure } from "../utils/scriptStructure"
+import type { SearchMatch } from "../utils/search"
+
+const NO_SEARCH_MATCHES: SearchMatch[] = []
 
 export type FocusField = "speaker" | "content"
 export type FocusRequest = { lineId: string; field: FocusField; requestKey: string }
@@ -22,7 +25,8 @@ type EditorProps = {
   editorFontSize: number
   lineRangeSelection: LineRangeSelection | null
   activeLineId: string | null
-  searchMatchLineId: string | null
+  searchMatches: SearchMatch[]
+  showSearchHighlights: boolean
   typewriterMode: boolean
   focusRequest: FocusRequest | null
   scrollRequest: ScrollRequest | null
@@ -47,7 +51,7 @@ type EditorProps = {
 export function Editor(props: EditorProps) {
   const {
     lines, structure, characters, readingWrapChars, editorFontSize, lineRangeSelection, activeLineId,
-    searchMatchLineId, typewriterMode, focusRequest, scrollRequest, isTextEditing,
+    searchMatches, showSearchHighlights, typewriterMode, focusRequest, scrollRequest, isTextEditing,
     onTextEditFocus, onBlankLineClick, onBeginRangeSelection, onExtendRangeSelection,
     onSpeakerChange, onSpeakerCommit, onContentChange, onBeginTextEdit, onEndTextEdit,
     onInsertLineBelow, onCopyRange, onCutRange, onDeleteRange, onPasteRange
@@ -71,6 +75,16 @@ export function Editor(props: EditorProps) {
   const lastDraggedLineIdRef = useRef<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [foldNotice, setFoldNotice] = useState("")
+  useEffect(() => { setFoldNotice("") }, [lines, lineRangeSelection, editingTarget])
+  const matchesByLine = useMemo(() => {
+    const map = new Map<string, SearchMatch[]>()
+    if (showSearchHighlights) for (const match of searchMatches) {
+      const matches = map.get(match.lineId) ?? []
+      matches.push(match)
+      map.set(match.lineId, matches)
+    }
+    return map
+  }, [searchMatches, showSearchHighlights])
   const foldableBlocks = useMemo(() => new Map(structure.blocks.filter((block) => block.complete && block.end > block.start).map((block) => [block.id, block])), [structure])
   const toggleFoldRef = useRef<(lineId: string) => void>(() => {})
   toggleFoldRef.current = (lineId) => {
@@ -151,7 +165,7 @@ export function Editor(props: EditorProps) {
     setCollapsed((previous) => revealLineIndices(structure.blocks, previous, [index]))
   }
   props.rangeVisibilityGuard.current = () => {
-    if (![...lineIdsInRange].some((id) => hidden.has(id))) return true
+    if (![...lineIdsInRange].some((id) => hidden.has(id))) { setFoldNotice(""); return true }
     setCollapsed((previous) => revealLineIndices(structure.blocks, previous, lines.flatMap((line, index) => lineIdsInRange.has(line.id) ? [index] : [])))
     setFoldNotice("已展开选区内的隐藏内容，请确认范围后再次操作。")
     return false
@@ -248,8 +262,7 @@ export function Editor(props: EditorProps) {
   return (
     <main className={`panel panel-editor ${isRangeDragging ? "is-range-dragging" : ""}`.trim()}>
       <div className="panel-header"><h2>{"\u811a\u672c\u7f16\u8f91\u533a"}</h2></div>
-      <BatchToolbar hidden={isTextEditing} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
-      {foldNotice ? <div role="status">{foldNotice}</div> : null}
+      <BatchToolbar hidden={isTextEditing} notice={foldNotice} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
       <div className="editor-scroll-area" ref={scrollElementRef} onWheel={() => virtualizer.cancelScroll()} onTouchStart={() => virtualizer.cancelScroll()} onPointerDownCapture={() => virtualizer.cancelScroll()}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
         <div className="virtual-script-surface" style={{ height: virtualizer.getTotalSize() }}>
@@ -265,7 +278,7 @@ export function Editor(props: EditorProps) {
             onSpeakerChange={onSpeakerChange} onSpeakerCommit={onSpeakerCommit} onContentChange={onContentChange}
             onBeginTextEdit={onBeginTextEdit} onEndTextEdit={handleEndTextEdit} onTextEditFocus={onTextEditFocus}
             onBlankLineClick={(lineId) => { setEditingTarget(null); onBlankLineClick(lineId) }} onGutterPointerDown={handleGutterPointerDown}
-            isActive={activeLineId === line.id} isSearchCurrent={searchMatchLineId === line.id}
+            isActive={activeLineId === line.id} searchMatches={matchesByLine.get(line.id) ?? NO_SEARCH_MATCHES}
             isDimmed={typewriterMode && activeLineId !== null && activeLineId !== line.id}
             isRangeSelected={lineIdsInRange.has(line.id)}
             foldable={Boolean(block)} collapsed={collapsed.has(line.id)}
