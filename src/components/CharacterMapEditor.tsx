@@ -2,8 +2,12 @@ import { useEffect, useState, type DragEvent } from "react"
 import type { CharacterMap, CharacterProfile } from "../types"
 import { createDefaultCharacterProfile } from "../utils/characters"
 import { ColorPopover } from "./ColorPopover"
+import type { CharacterStats } from "../utils/stats"
 
 type CharacterMapEditorProps = {
+  showStatistics: boolean
+  onShowStatisticsChange: (show: boolean) => void
+  statistics: ReadonlyMap<string, CharacterStats>
   activeSpeakers: string[]
   characters: CharacterMap
   onRenameCharacter: (currentName: string, nextName: string) => boolean
@@ -18,6 +22,7 @@ type CharacterMapEditorProps = {
 }
 
 type CharacterRowProps = {
+  statistics?: CharacterStats
   displayName: string
   profile: CharacterProfile
   isDragging: boolean
@@ -64,6 +69,7 @@ function moveCharacterOrder(order: string[], sourceName: string, targetName: str
 }
 
 function CharacterRow({
+  statistics,
   displayName,
   profile,
   isDragging,
@@ -149,11 +155,15 @@ function CharacterRow({
       >
         ⋮⋮
       </button>
+      {statistics ? <span className="character-stats">{statistics.chars}字 {statistics.lines}行</span> : null}
     </div>
   )
 }
 
 export function CharacterMapEditor({
+  showStatistics,
+  onShowStatisticsChange,
+  statistics,
   activeSpeakers,
   characters,
   onRenameCharacter,
@@ -216,6 +226,7 @@ export function CharacterMapEditor({
 
   return (
     <div className="character-map">
+      <label className="panel-field character-statistics-toggle"><span className="panel-field-label">显示统计</span><input type="checkbox" checked={showStatistics} onChange={(event) => onShowStatisticsChange(event.target.checked)} /></label>
       <div className="character-map-header">
         <span>{LABELS.name}</span>
         <span>{LABELS.exportId}</span>
@@ -228,6 +239,7 @@ export function CharacterMapEditor({
       ) : (
         activeSpeakers.map((displayName) => (
           <CharacterRow
+            statistics={showStatistics ? statistics.get(displayName) : undefined}
             key={displayName}
             displayName={displayName}
             profile={characters[displayName] ?? createDefaultCharacterProfile(displayName)}

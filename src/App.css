@@ -847,6 +847,11 @@ code {
   min-width: 0;
 }
 
+.character-row { row-gap: 2px; }
+.character-stats { grid-column: 1 / -1; color: #777; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.writing-stats { display: flex; flex-direction: column; gap: 8px; }
+.range-stats { border-top: 1px solid rgba(0, 0, 0, 0.06); padding-top: 6px; }
+
 .character-color-swatch {
   width: 16px;
   height: 16px;

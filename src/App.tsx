@@ -40,6 +40,7 @@ import {
 } from "./utils/characters"
 import { isRoleSpeaker } from "./utils/lineTypes"
 import { parseScriptStructure } from "./utils/scriptStructure"
+import { getStatisticsRange, ProjectStatsIndex } from "./utils/stats"
 
 type SaveStatus = "idle" | "saving" | "saved" | "error"
 type FocusTarget = FocusRequest | null
@@ -226,6 +227,7 @@ export default function App() {
   )
   const [lineClipboard, setLineClipboard] = useState<LineClipboard>({ lines: [], plainText: "" })
   const [isTextEditing, setIsTextEditing] = useState(false)
+  const [isRangeDragging, setIsRangeDragging] = useState(false)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(
     initialProjectState.restoredFromLocal ? "saved" : "idle"
   )
@@ -259,6 +261,13 @@ export default function App() {
 
   const activeSpeakers = useMemo(() => getActiveSpeakers(project.lines), [project.lines])
   const scriptStructure = useMemo(() => parseScriptStructure(project.lines), [project.lines])
+  const [statisticsIndex] = useState(() => new ProjectStatsIndex())
+  const statistics = useMemo(() => statisticsIndex.update(project.lines), [statisticsIndex, project.lines])
+  const rangeStats = useMemo(() => {
+    if (isRangeDragging) return null
+    const range = getStatisticsRange(project.lines, lineRangeSelection, scriptStructure.blocks)
+    return range ? { label: range.label, stats: statisticsIndex.range(range.start, range.end) } : null
+  }, [statistics, lineRangeSelection, scriptStructure, isRangeDragging, statisticsIndex])
   const orderedActiveSpeakers = useMemo(
     () => resolveCharacterDisplayOrder(activeSpeakers, project.settings.characterOrder),
     [activeSpeakers, project.settings.characterOrder]
@@ -1315,6 +1324,13 @@ const handleInsertPlainText = ({
       />
 
       <Editor
+        onRangeDragChange={setIsRangeDragging}
+        onSelectChapter={(selection) => {
+          setLineRangeSelection(selection)
+          setActiveLineId(selection.focusLineId)
+          setLastFocusedLineId(selection.focusLineId)
+          setIsTextEditing(false)
+        }}
         structure={scriptStructure}
         key={`editor-${editorSession}`}
         rangeVisibilityGuard={rangeVisibilityGuard}
@@ -1350,6 +1366,9 @@ const handleInsertPlainText = ({
       />
 
       <RightPanel
+        statistics={statistics}
+        rangeStats={rangeStats}
+        isRangeDragging={isRangeDragging}
         searchScope={searchScope}
         onSearchScopeChange={(scope) => { setSearchScope(scope); setCurrentSearchMatchIndex(-1); setSearchStatusText("") }}
         searchFocusRequest={searchFocusRequest}

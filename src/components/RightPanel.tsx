@@ -8,8 +8,12 @@ import { SavePanel } from "./SavePanel"
 import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
 import type { SearchScope } from "../utils/search"
+import type { RangeStats, StatsSnapshot } from "../utils/stats"
 
 type RightPanelProps = {
+  statistics: StatsSnapshot
+  rangeStats: RangeStats | null
+  isRangeDragging: boolean
   searchScope: SearchScope
   onSearchScopeChange: (scope: SearchScope) => void
   isCollapsed: boolean
@@ -104,6 +108,9 @@ function Section({ title, open, onToggle, children }: SectionProps) {
 }
 
 export function RightPanel({
+  statistics,
+  rangeStats,
+  isRangeDragging,
   searchScope,
   onSearchScopeChange,
   isCollapsed,
@@ -144,6 +151,7 @@ export function RightPanel({
   onReplaceAll,
   onSearchFocusChange
 }: RightPanelProps) {
+  const [showCharacterStatistics, setShowCharacterStatistics] = useState(true)
   const [readingWrapInput, setReadingWrapInput] = useState(
     String(project.settings.readingWrapChars ?? 32)
   )
@@ -228,6 +236,9 @@ export function RightPanel({
         onToggle={() => toggleSection("characters")}
       >
         <CharacterMapEditor
+          showStatistics={showCharacterStatistics}
+          onShowStatisticsChange={setShowCharacterStatistics}
+          statistics={statistics.characters}
           activeSpeakers={activeSpeakers}
           characters={characters}
           onRenameCharacter={onRenameCharacter}
@@ -299,7 +310,7 @@ export function RightPanel({
           </div>
         </label>
 
-        <StatsPanel project={project} />
+        <StatsPanel stats={statistics.total} rangeStats={rangeStats} isRangeDragging={isRangeDragging} />
       </Section>
 
       <Section

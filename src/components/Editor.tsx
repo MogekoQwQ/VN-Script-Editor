@@ -18,6 +18,8 @@ export type FocusRequest = { lineId: string; field: FocusField; requestKey: stri
 export type ScrollRequest = { lineId: string; requestKey: string }
 
 type EditorProps = {
+  onRangeDragChange: (dragging: boolean) => void
+  onSelectChapter: (range: LineRangeSelection) => void
   structure: ScriptStructure
   lines: ScriptLine[]
   characters: CharacterMap
@@ -86,6 +88,20 @@ export function Editor(props: EditorProps) {
     return map
   }, [searchMatches, showSearchHighlights])
   const foldableBlocks = useMemo(() => new Map(structure.blocks.filter((block) => block.complete && block.end > block.start).map((block) => [block.id, block])), [structure])
+  const selectedHeading = useMemo(() => {
+    if (!lineRangeSelection || lineRangeSelection.anchorLineId !== lineRangeSelection.focusLineId) return undefined
+    return structure.blocks.find((block) => block.kind === "heading" && block.id === lineRangeSelection.anchorLineId)
+  }, [structure, lineRangeSelection])
+  const selectChapter = () => {
+    if (!selectedHeading || selectedHeading.end <= selectedHeading.start) return
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    setEditingTarget(null)
+    setFoldNotice("")
+    // Reveal every overlapping block before exposing the range to destructive operations.
+    setCollapsed((previous) => new Set([...previous].filter((id) => !structure.blocks.some((block) =>
+      block.id === id && block.start < selectedHeading.end && block.end > selectedHeading.start))))
+    props.onSelectChapter({ anchorLineId: selectedHeading.id, focusLineId: lines[selectedHeading.end].id })
+  }
   const toggleFoldRef = useRef<(lineId: string) => void>(() => {})
   toggleFoldRef.current = (lineId) => {
     if (!foldableBlocks.has(lineId)) return
@@ -233,24 +249,29 @@ export function Editor(props: EditorProps) {
       lastDraggedLineIdRef.current = lineId
       onExtendRangeSelection(lineId)
     }
-    const endDrag = () => setIsRangeDragging(false)
+    const endDrag = () => { setIsRangeDragging(false); props.onRangeDragChange(false) }
     window.addEventListener("pointermove", handleMove, { passive: false })
     window.addEventListener("pointerup", endDrag, { once: true })
     window.addEventListener("pointercancel", endDrag, { once: true })
+    window.addEventListener("blur", endDrag)
     return () => {
       window.removeEventListener("pointermove", handleMove)
       window.removeEventListener("pointerup", endDrag)
       window.removeEventListener("pointercancel", endDrag)
+      window.removeEventListener("blur", endDrag)
     }
   }, [isRangeDragging, onExtendRangeSelection])
+  useEffect(() => () => props.onRangeDragChange(false), [props.onRangeDragChange])
 
   const handleGutterPointerDown = (lineId: string, event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
     event.preventDefault()
     ;(document.activeElement as HTMLElement | null)?.blur()
     setEditingTarget(null)
     onBeginRangeSelection(lineId, event.shiftKey)
     lastDraggedLineIdRef.current = lineId
     setIsRangeDragging(true)
+    props.onRangeDragChange(true)
   }
 
   const handleSwitchTextField = (lineId: string, currentField: FocusField) => {
@@ -262,7 +283,7 @@ export function Editor(props: EditorProps) {
   return (
     <main className={`panel panel-editor ${isRangeDragging ? "is-range-dragging" : ""}`.trim()}>
       <div className="panel-header"><h2>{"\u811a\u672c\u7f16\u8f91\u533a"}</h2></div>
-      <BatchToolbar hidden={isTextEditing} notice={foldNotice} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
+      <BatchToolbar hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
       <div className="editor-scroll-area" ref={scrollElementRef} onWheel={() => virtualizer.cancelScroll()} onTouchStart={() => virtualizer.cancelScroll()} onPointerDownCapture={() => virtualizer.cancelScroll()}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
         <div className="virtual-script-surface" style={{ height: virtualizer.getTotalSize() }}>
