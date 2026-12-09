@@ -5,7 +5,6 @@ type NumberSettingInputProps = {
   value: number
   min: number
   max: number
-  suffix?: string
   normalize: (value: number) => number
   onValueChange: (value: number) => void
 }
@@ -14,7 +13,7 @@ export function resolveNumberDraft(draft: string, current: number, normalize: (v
   return normalize(draft.trim() === "" ? current : Number(draft))
 }
 
-export function NumberSettingInput({ label, value, min, max, suffix, normalize, onValueChange }: NumberSettingInputProps) {
+export function NumberSettingInput({ label, value, min, max, normalize, onValueChange }: NumberSettingInputProps) {
   const id = useId()
   const [draft, setDraft] = useState(String(value))
   const draftRef = useRef(draft)
@@ -43,7 +42,7 @@ export function NumberSettingInput({ label, value, min, max, suffix, normalize, 
     <div className="panel-inline-control">
       <div className="number-input-box">
       <input id={id} className="reading-wrap-input external-step-input" type="number" min={min} max={max} step={1}
-        aria-label={suffix ? `${label} ${suffix}` : label} value={draft}
+        aria-label={label} value={draft}
         onChange={(event) => { draftRef.current = event.target.value; setDraft(event.target.value) }}
         onBlur={submit}
         onKeyDown={(event) => {
@@ -56,7 +55,6 @@ export function NumberSettingInput({ label, value, min, max, suffix, normalize, 
             event.currentTarget.blur()
           }
         }} />
-        {suffix ? <span className="number-input-suffix" aria-hidden="true">{suffix}</span> : null}
       </div>
       <div className="number-step-buttons">
         <button type="button" className="number-step-button" aria-label={`增大${label}`} disabled={draft === String(value) && value >= max}

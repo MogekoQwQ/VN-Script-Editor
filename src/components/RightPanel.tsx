@@ -215,7 +215,7 @@ export function RightPanel({
         <NumberSettingInput label={LABELS.readingWrap} value={project.settings.readingWrapChars ?? 32}
           min={16} max={60} normalize={clampReadingWrapChars} onValueChange={onReadingWrapCharsChange} />
         <NumberSettingInput label={LABELS.editorFontSize} value={project.settings.editorFontSize ?? 16}
-          min={11} max={22} suffix="px" normalize={clampEditorFontSize} onValueChange={onEditorFontSizeChange} />
+          min={11} max={22} normalize={clampEditorFontSize} onValueChange={onEditorFontSizeChange} />
 
         <StatsPanel stats={statistics.total} rangeStats={rangeStats} isRangeDragging={isRangeDragging} />
       </Section>

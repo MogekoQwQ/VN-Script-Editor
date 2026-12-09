@@ -769,17 +769,6 @@ code {
   flex: 0 0 56px;
 }
 
-.number-input-suffix {
-  position: absolute;
-  right: 3px;
-  bottom: 2px;
-  color: #64748b;
-  font-size: 8px;
-  line-height: 1;
-  user-select: none;
-  pointer-events: none;
-}
-
 .right-panel input[type="text"],
 .right-panel input[type="number"],
 .right-panel select,
