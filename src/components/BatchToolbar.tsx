@@ -21,7 +21,7 @@ export function BatchToolbar({ hidden, notice, onSelectChapter, chapterEmpty, fo
         {onSelectChapter ? <button type="button" tabIndex={-1} disabled={chapterEmpty} onClick={onSelectChapter}>选中章节内容</button> : null}
         <button type="button" tabIndex={-1} onClick={onCut}>{"\u526a\u5207"}</button>
         <button type="button" tabIndex={-1} onClick={onCopy}>{"\u590d\u5236"}</button>
-        <button type="button" tabIndex={-1} onClick={onPasteBelow}>{"\u5728\u4e0b\u65b9\u7c98\u8d34"}</button>
+        <button type="button" tabIndex={-1} onClick={onPasteBelow}>粘贴</button>
         <button type="button" tabIndex={-1} onClick={onDelete}>{"\u5220\u9664"}</button>
       </div>
     </div>
