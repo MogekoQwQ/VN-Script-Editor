@@ -8,6 +8,9 @@ const noop = () => {}
 const total = { totalChars: 100, bodyChars: 90, totalLines: 10, bodyLines: 9 }
 const range = { label: "选区统计", stats: { totalChars: 20, bodyChars: 10, totalLines: 3, bodyLines: 1 } }
 const settled = renderToStaticMarkup(<StatsPanel stats={total} rangeStats={range} isRangeDragging={false} />)
+assert(settled.startsWith('<details class="stats-details">'), "Statistics start collapsed, like matching settings")
+assert(settled.includes('<summary>统计信息</summary>'))
+assert(!settled.includes(' open='))
 assert(settled.includes("选区统计"))
 assert(settled.includes("全文字数"))
 const dragging = renderToStaticMarkup(<StatsPanel stats={total} rangeStats={range} isRangeDragging />)

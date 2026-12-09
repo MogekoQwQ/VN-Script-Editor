@@ -952,7 +952,9 @@ code {
   resize: vertical;
 }
 
-.plain-text-match-settings summary { cursor: pointer; user-select: none; font-weight: 600; }
+.plain-text-match-settings summary,
+.stats-details summary { cursor: pointer; user-select: none; font-weight: 600; }
+.stats-details > .writing-stats { padding-top: 6px; }
 .plain-text-match-body { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 
 .plain-text-insert-options {

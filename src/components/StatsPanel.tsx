@@ -37,9 +37,12 @@ function StatsRows({ stats, range = false }: { stats: ProjectStats; range?: bool
 }
 
 export function StatsPanel({ stats, rangeStats, isRangeDragging }: StatsPanelProps) {
-  return <div className="writing-stats">
-    <div className="project-stats"><StatsRows stats={stats} /></div>
-    {isRangeDragging ? <div className="panel-hint">松开鼠标后更新范围统计</div> : rangeStats ?
-      <div className="range-stats"><div className="panel-hint">{rangeStats.label}</div><StatsRows stats={rangeStats.stats} range /></div> : null}
-  </div>
+  return <details className="stats-details">
+    <summary>统计信息</summary>
+    <div className="writing-stats">
+      <div className="project-stats"><StatsRows stats={stats} /></div>
+      {isRangeDragging ? <div className="panel-hint">松开鼠标后更新范围统计</div> : rangeStats ?
+        <div className="range-stats"><div className="panel-hint">{rangeStats.label}</div><StatsRows stats={rangeStats.stats} range /></div> : null}
+    </div>
+  </details>
 }
