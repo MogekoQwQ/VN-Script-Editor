@@ -323,13 +323,14 @@ code {
 .line-content-placeholder { color: #a0a8b5; }
 .editor-scroll-area { overflow-anchor: none; }
 
-.line-editor.is-active {
+.virtual-script-row.is-active,
+.virtual-script-row.is-range-selected {
   background: rgba(100, 116, 139, 0.055);
   box-shadow: inset 0 0 0 1px rgba(100, 116, 139, 0.1);
   border-radius: 8px;
 }
 
-.line-editor.is-active::before {
+.virtual-script-row.is-active::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -363,17 +364,6 @@ code {
 .fold-notice {
   color: inherit;
   font: inherit;
-}
-
-.line-editor.is-range-selected {
-  background: rgba(100, 116, 139, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(100, 116, 139, 0.1);
-  border-radius: 8px;
-}
-
-.line-editor.is-active.is-range-selected {
-  background: rgba(100, 116, 139, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(100, 116, 139, 0.1);
 }
 
 .line-editor.is-dimmed {

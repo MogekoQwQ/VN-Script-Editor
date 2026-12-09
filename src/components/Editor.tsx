@@ -301,7 +301,7 @@ export function Editor(props: EditorProps) {
           const normalizedSpeaker = line.speaker.trim()
           const profile = characters[normalizedSpeaker]
           const speakerColor = isCharacterSpeakerName(normalizedSpeaker) ? resolveCharacterColor(profile?.color ?? DEFAULT_CHARACTER_COLOR) : undefined
-          return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className="virtual-script-row" style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
+          return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className={`virtual-script-row${activeLineId === line.id ? " is-active" : ""}${lineIdsInRange.has(line.id) ? " is-range-selected" : ""}`} style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
             <LineEditor line={line} editingField={editingTarget?.lineId === line.id ? editingTarget.field : null} onRequestEdit={requestEdit} speakerColor={speakerColor} speakerOptions={speakerOptions}
             readingWrapChars={readingWrapChars} editorFontSize={editorFontSize}
             onSpeakerChange={onSpeakerChange} onSpeakerCommit={onSpeakerCommit} onContentChange={onContentChange}
