@@ -763,11 +763,21 @@ code {
   gap: 6px;
 }
 
-.panel-inline-suffix {
+.number-input-box {
+  position: relative;
+  width: 56px;
+  flex: 0 0 56px;
+}
+
+.number-input-suffix {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
   color: #64748b;
-  font-size: 11px;
+  font-size: 8px;
   line-height: 1;
   user-select: none;
+  pointer-events: none;
 }
 
 .right-panel input[type="text"],
@@ -797,7 +807,7 @@ code {
   padding: 0 6px;
   font-size: 12px;
   line-height: 24px;
-  text-align: right;
+  text-align: center;
 }
 
 .external-step-input { appearance: textfield; -moz-appearance: textfield; }

@@ -41,6 +41,7 @@ export function NumberSettingInput({ label, value, min, max, suffix, normalize, 
   return <div className="panel-field">
     <label className="panel-field-label" htmlFor={id}>{label}</label>
     <div className="panel-inline-control">
+      <div className="number-input-box">
       <input id={id} className="reading-wrap-input external-step-input" type="number" min={min} max={max} step={1}
         aria-label={suffix ? `${label} ${suffix}` : label} value={draft}
         onChange={(event) => { draftRef.current = event.target.value; setDraft(event.target.value) }}
@@ -55,13 +56,14 @@ export function NumberSettingInput({ label, value, min, max, suffix, normalize, 
             event.currentTarget.blur()
           }
         }} />
+        {suffix ? <span className="number-input-suffix" aria-hidden="true">{suffix}</span> : null}
+      </div>
       <div className="number-step-buttons">
         <button type="button" className="number-step-button" aria-label={`增大${label}`} disabled={draft === String(value) && value >= max}
           onPointerDown={(event) => event.preventDefault()} onClick={() => step(1)}>▴</button>
         <button type="button" className="number-step-button" aria-label={`减小${label}`} disabled={draft === String(value) && value <= min}
           onPointerDown={(event) => event.preventDefault()} onClick={() => step(-1)}>▾</button>
       </div>
-      {suffix ? <span className="panel-inline-suffix">{suffix}</span> : null}
     </div>
   </div>
 }

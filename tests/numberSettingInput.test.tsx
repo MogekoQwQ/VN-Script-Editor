@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { renderToStaticMarkup } from "react-dom/server"
 import { NumberSettingInput, resolveNumberDraft } from "../src/components/NumberSettingInput"
 import { clampEditorFontSize, clampReadingWrapChars } from "../src/utils/projectMigration"
@@ -16,4 +17,10 @@ assert(html.includes('aria-label="增大文字大小" disabled=""'))
 assert(html.includes('aria-label="减小文字大小"'))
 assert(html.indexOf('class="number-step-buttons"') > html.indexOf('<input'))
 assert(html.includes('aria-label="文字大小 px"'))
+assert(html.includes('class="number-input-box"'))
+assert(html.includes('class="number-input-suffix" aria-hidden="true">px</span>'))
+assert(html.indexOf('class="number-input-suffix"') < html.indexOf('class="number-step-buttons"'))
+const css = readFileSync("src/App.css", "utf8")
+assert(/\.right-panel input\[type="number"\]\.reading-wrap-input\s*\{[^}]*width: 56px;[^}]*text-align: center;/s.test(css))
+assert(/\.number-input-suffix\s*\{[^}]*position: absolute;[^}]*right: 3px;[^}]*bottom: 2px;/s.test(css))
 console.log("Writing number limits, draft normalization and external step controls passed.")
