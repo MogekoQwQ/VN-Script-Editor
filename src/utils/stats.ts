@@ -1,6 +1,5 @@
 import type { ScriptLine, VNProject } from "../types"
 import type { LineRangeSelection } from "./lineOperations"
-import type { ScriptBlock } from "./scriptStructure"
 import { isNarrationSpeaker, isRoleSpeaker } from "./lineTypes"
 
 export type ProjectStats = {
@@ -96,15 +95,12 @@ export class ProjectStatsIndex {
   }
 }
 
-export function getStatisticsRange(lines: ScriptLine[], selection: LineRangeSelection | null, blocks: ScriptBlock[]) {
+export function getStatisticsRange(lines: ScriptLine[], selection: LineRangeSelection | null) {
   if (!selection) return null
   const anchor = lines.findIndex((line) => line.id === selection.anchorLineId)
   const focus = lines.findIndex((line) => line.id === selection.focusLineId)
   if (anchor < 0 || focus < 0) return null
-  if (anchor === focus) {
-    const heading = blocks.find((block) => block.kind === "heading" && block.id === selection.anchorLineId)
-    return heading ? { start: heading.start, end: heading.end, label: "章节统计" } : null
-  }
+  if (anchor === focus) return null
   return { start: Math.min(anchor, focus), end: Math.max(anchor, focus), label: "选区统计" }
 }
 

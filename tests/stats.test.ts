@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import { performance } from "node:perf_hooks"
 import { calculateStats, getStatisticsRange, ProjectStatsIndex } from "../src/utils/stats"
-import { parseScriptStructure } from "../src/utils/scriptStructure"
 import { createLongProject } from "./fixtures/longProject"
 
 const project = createLongProject()
@@ -34,15 +33,14 @@ for (const [from, to] of [[0, 9999], [9900, 9999], [450, 6000], [5002, 5002]]) {
 }
 assert.equal(index.update(renamed).characters, beforeRange, "Range queries never change role totals")
 
-const structure = parseScriptStructure(renamed)
-assert.deepEqual(getStatisticsRange(renamed, { anchorLineId: "stress_100", focusLineId: "stress_100" }, structure.blocks), { start: 100, end: 199, label: "章节统计" })
-assert.deepEqual(getStatisticsRange(renamed, { anchorLineId: "stress_9999", focusLineId: "stress_400" }, structure.blocks), { start: 400, end: 9999, label: "选区统计" })
-assert.equal(getStatisticsRange(renamed, { anchorLineId: "stress_1", focusLineId: "stress_1" }, structure.blocks), null)
-assert.equal(getStatisticsRange(renamed, { anchorLineId: "missing", focusLineId: "stress_1" }, structure.blocks), null)
+assert.equal(getStatisticsRange(renamed, { anchorLineId: "stress_100", focusLineId: "stress_100" }), null)
+assert.deepEqual(getStatisticsRange(renamed, { anchorLineId: "stress_9999", focusLineId: "stress_400" }), { start: 400, end: 9999, label: "选区统计" })
+assert.equal(getStatisticsRange(renamed, { anchorLineId: "stress_1", focusLineId: "stress_1" }), null)
+assert.equal(getStatisticsRange(renamed, { anchorLineId: "missing", focusLineId: "stress_1" }), null)
 const nested = ["#1", "#2", "#3", "#4", "", "#3", "", "#2", "", "#1"].map((speaker, position) => ({ id: `heading_${position}`, speaker, content: "测试" }))
-const nestedBlocks = parseScriptStructure(nested).blocks
 for (const [from, to] of [[0, 8], [1, 6], [2, 4], [3, 4], [9, 9]]) {
-  assert.deepEqual(getStatisticsRange(nested, { anchorLineId: `heading_${from}`, focusLineId: `heading_${from}` }, nestedBlocks), { start: from, end: to, label: "章节统计" })
+  assert.equal(getStatisticsRange(nested, { anchorLineId: `heading_${from}`, focusLineId: `heading_${from}` }), null)
+  assert.deepEqual(getStatisticsRange(nested, { anchorLineId: `heading_${from}`, focusLineId: `heading_${to}` }), from === to ? null : { start: from, end: to, label: "选区统计" })
 }
 const manualBreaks = new ProjectStatsIndex().update([{ id: "manual", speaker: "作者", content: "甲\n乙 \t" }])
 assert.equal(manualBreaks.total.totalChars, 2)
