@@ -142,9 +142,9 @@ export function RightPanel({
   onReplaceAll,
   onSearchFocusChange
 }: RightPanelProps) {
-  const [showCharacterStatistics, setShowCharacterStatistics] = useState(true)
+  const [showCharacterStatistics, setShowCharacterStatistics] = useState(() => loadEditorUiState().showCharacterStatistics)
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
-  useEditorUiCache({ sidebarSections: openSections })
+  useEditorUiCache({ sidebarSections: openSections, showCharacterStatistics })
 
   useLayoutEffect(() => {
     if (searchFocusRequest > 0) setOpenSections((sections) => ({ ...sections, search: true }))

@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react"
 import type { ScriptLine } from "../types"
 import {
   applySpeakerConfirmation,
-  DEFAULT_PLAIN_TEXT_OPTIONS,
   parsePlainTextToLines,
   type HashMatchMode,
   type PlainTextPatternOptions,
   type SpeakerMatchMode
 } from "../utils/importPlainText"
+import { loadEditorUiState } from "../utils/editorUiStorage"
+import { useEditorUiCache } from "../hooks/useEditorUiCache"
+import { PreferenceDetails } from "./PreferenceDetails"
 
 export type PlainTextInsertPayload = { lines: ScriptLine[]; characterIdHints: Record<string, string> }
 
@@ -47,7 +49,8 @@ const hashOptions: Array<[HashMatchMode, string]> = [
 
 export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
   const [text, setText] = useState("")
-  const [options, setOptions] = useState<PlainTextPatternOptions>(DEFAULT_PLAIN_TEXT_OPTIONS)
+  const [options, setOptions] = useState<PlainTextPatternOptions>(() => loadEditorUiState().plainTextOptions)
+  useEditorUiCache({ plainTextOptions: options })
   const [excludedSpeakers, setExcludedSpeakers] = useState<Set<string>>(new Set())
   const [statusText, setStatusText] = useState("")
   const provisional = useMemo(() => parsePlainTextToLines(text, options), [text, options])
@@ -85,8 +88,7 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
     <textarea className="plain-text-insert-textarea" aria-label="待插入的纯文本" placeholder="请输入文本" value={text} rows={7} onChange={(event) => { setText(event.target.value); setStatusText("") }} />
     <div className="panel-actions"><button type="button" onClick={insert} disabled={result.lines.length === 0}>{TEXT.insert}</button><button type="button" onClick={() => { setText(""); setStatusText(""); setExcludedSpeakers(new Set()) }}>{TEXT.clear}</button></div>
     <div className="plain-text-insert-status panel-hint" role="status">{statusText || (result.lines.length === 0 ? TEXT.empty : "")}</div>
-    <details className="plain-text-match-settings">
-      <summary>匹配设置</summary>
+    <PreferenceDetails className="plain-text-match-settings" preference="plainTextSettingsExpanded" title="匹配设置">
       <div className="plain-text-match-body">
         <fieldset className="plain-text-insert-options"><legend>{TEXT.speakerMatch}</legend>
           {speakerOptions.map(([value, label]) => <label key={value} className="plain-text-insert-check"><input type="radio" name="speaker-match" checked={options.speakerMatch === value} onChange={() => setOptions((current) => ({ ...current, speakerMatch: value }))} /><span>{label}</span></label>)}
@@ -99,6 +101,6 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
           <label className="plain-text-insert-check"><input type="checkbox" checked={options.trimLines} onChange={(event) => setOptions((current) => ({ ...current, trimLines: event.target.checked }))} /><span>{TEXT.trimLines}</span></label>
         </fieldset>
       </div>
-    </details>
+    </PreferenceDetails>
   </div>
 }

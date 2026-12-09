@@ -4,6 +4,8 @@ import { buildPrintableHtml, openPrintWindow } from "../utils/exportPdfHtml"
 import { exportRenpy } from "../utils/exportRenpy"
 import { sanitizeFilenamePart } from "../utils/filenames"
 import { parseScriptStructure } from "../utils/scriptStructure"
+import { loadEditorUiState } from "../utils/editorUiStorage"
+import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
 type ExportPanelProps = {
   project: VNProject
@@ -40,8 +42,9 @@ function downloadTextFile(content: string, filename: string, mimeType: string) {
 }
 
 export function ExportPanel({ project, onExportHeadingsChange }: ExportPanelProps) {
-  const [includePdfHeadings, setIncludePdfHeadings] = useState(true)
-  const [includePdfNotes, setIncludePdfNotes] = useState(true)
+  const [includePdfHeadings, setIncludePdfHeadings] = useState(() => loadEditorUiState().includePdfHeadings)
+  const [includePdfNotes, setIncludePdfNotes] = useState(() => loadEditorUiState().includePdfNotes)
+  useEditorUiCache({ includePdfHeadings, includePdfNotes })
   const [renpyStatus, setRenpyStatus] = useState("")
   const [pdfStatus, setPdfStatus] = useState("")
   const structureWarnings = useMemo(() => parseScriptStructure(project.lines).issues.filter((issue) => issue.warning), [project.lines])

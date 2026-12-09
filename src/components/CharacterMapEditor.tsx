@@ -155,7 +155,10 @@ function CharacterRow({
       >
         ⋮⋮
       </button>
-      {statistics ? <span className="character-stats">{statistics.chars}字 {statistics.lines}行</span> : null}
+      {statistics ? <span className="character-stats">
+        <span className="character-stat-item"><span className="character-stat-number">{statistics.lines}</span>行</span>{" "}
+        <span className="character-stat-item"><span className="character-stat-number">{statistics.chars}</span>字</span>
+      </span> : null}
     </div>
   )
 }

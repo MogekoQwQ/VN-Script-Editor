@@ -34,10 +34,11 @@ assert.deepEqual(getStatisticsRange(lines, { anchorLineId: "2", focusLineId: "0"
 const roleProps = { activeSpeakers: ["作者"], characters: { 作者: { id: "writer", color: "#000000" } }, statistics: new Map([["作者", { chars: 123456, lines: 1234 }]]), onRenameCharacter: () => true, onUpdateCharacter: noop, onReorderCharacters: noop, onBeginEdit: noop, onEndEdit: noop, onShowStatisticsChange: noop }
 const characters = renderToStaticMarkup(<CharacterMapEditor {...roleProps} showStatistics />)
 assert(characters.includes("显示统计"))
-assert(characters.includes("123456字 1234行"))
+assert(characters.replace(/<[^>]*>/g, "").includes("1234行 123456字"))
+assert.equal((characters.match(/class="character-stat-number"/g) ?? []).length, 2)
 assert(!characters.includes("·"))
 assert(characters.indexOf("显示统计") < characters.indexOf("显示名"))
 assert(!renderToStaticMarkup(<CharacterMapEditor {...roleProps} showStatistics={false} />).includes('class="character-stats"'))
 const emptyChapter = renderToStaticMarkup(<BatchToolbar focusedCount={1} onCopy={noop} onCut={noop} onPasteBelow={noop} onDelete={noop} onSelectChapter={noop} chapterEmpty />)
 assert(/disabled="">选中章节内容/.test(emptyChapter))
-console.log("Statistics fold, selection-only ranges, empty states and unchanged role formatting passed.")
+console.log("Statistics fold, selection-only ranges, empty states and aligned line/character counts passed.")

@@ -31,7 +31,7 @@ import {
 } from "./utils/projectStorage"
 import { validateProjectLike } from "./utils/projectValidation"
 import { buildTimestampedFilename } from "./utils/filenames"
-import { DEFAULT_SEARCH_SCOPE, findMatches, type SearchMatch, type SearchScope } from "./utils/search"
+import { findMatches, type SearchMatch, type SearchScope } from "./utils/search"
 import {
   createDefaultCharacterProfile,
   ensureCharacterProfile,
@@ -220,13 +220,12 @@ export default function App() {
   const initialLineId = resolveCachedFocus(initialProjectState.project.lines, initialUiState.activeLineId)
   const [activeLineId, setActiveLineId] = useState<string | null>(initialLineId)
   const [lastFocusedLineId, setLastFocusedLineId] = useState<string | null>(initialLineId)
-  const [typewriterMode, setTypewriterMode] = useState(false)
+  const [typewriterMode, setTypewriterMode] = useState(initialUiState.typewriterMode)
   const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(initialUiState.outlineCollapsed)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(initialUiState.sidebarCollapsed)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
   const [focusRequest, setFocusRequest] = useState<FocusTarget>(null)
   const [scrollRequest, setScrollRequest] = useState<ScrollTarget>(() => initialLineId && initialLineId !== initialProjectState.project.lines[0]?.id ? { lineId: initialLineId, requestKey: createLineId() } : null)
-  useEditorUiCache({ outlineCollapsed: isOutlineCollapsed, sidebarCollapsed: isSidebarCollapsed, activeLineId })
   const [lineRangeSelection, setLineRangeSelection] = useState<LineRangeSelection | null>(
     initialLineId ? { anchorLineId: initialLineId, focusLineId: initialLineId } : null
   )
@@ -242,7 +241,8 @@ export default function App() {
       : "\u672a\u4fdd\u5b58"
   )
   const [searchQuery, setSearchQuery] = useState("")
-  const [searchScope, setSearchScope] = useState<SearchScope>(DEFAULT_SEARCH_SCOPE)
+  const [searchScope, setSearchScope] = useState<SearchScope>(initialUiState.searchScope)
+  useEditorUiCache({ outlineCollapsed: isOutlineCollapsed, sidebarCollapsed: isSidebarCollapsed, activeLineId, typewriterMode, searchScope })
   const [replaceValue, setReplaceValue] = useState("")
   const [currentSearchMatchIndex, setCurrentSearchMatchIndex] = useState(-1)
   const [searchStatusText, setSearchStatusText] = useState("")

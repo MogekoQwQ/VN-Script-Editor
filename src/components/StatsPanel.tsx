@@ -1,4 +1,5 @@
 import type { ProjectStats, RangeStats } from "../utils/stats"
+import { PreferenceDetails } from "./PreferenceDetails"
 
 type StatsPanelProps = {
   stats: ProjectStats
@@ -37,8 +38,7 @@ function StatsRows({ stats, range = false }: { stats: ProjectStats; range?: bool
 }
 
 export function StatsPanel({ stats, rangeStats, isRangeDragging }: StatsPanelProps) {
-  return <details className="stats-details">
-    <summary>统计信息</summary>
+  return <PreferenceDetails className="stats-details" preference="statsExpanded" title="统计信息">
     <div className="writing-stats">
       <div className="project-stats"><StatsRows stats={stats} /></div>
       <div className="range-stats">
@@ -46,5 +46,5 @@ export function StatsPanel({ stats, rangeStats, isRangeDragging }: StatsPanelPro
         {!isRangeDragging && rangeStats ? <StatsRows stats={rangeStats.stats} range /> : <div className="panel-hint">请选择范围</div>}
       </div>
     </div>
-  </details>
+  </PreferenceDetails>
 }
