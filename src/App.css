@@ -907,6 +907,7 @@ code {
 .character-stats { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; color: #777; font-size: 11px; line-height: 1.4; white-space: nowrap; }
 .character-stat-item { display: inline-flex; align-items: baseline; gap: 2px; }
 .character-stat-number { min-width: 8ch; text-align: right; font-variant-numeric: tabular-nums; }
+.character-stat-item:first-child .character-stat-number { min-width: 4ch; }
 .writing-stats { display: flex; flex-direction: column; gap: 8px; }
 .range-stats { border-top: 1px solid rgba(0, 0, 0, 0.06); padding-top: 6px; }
 
