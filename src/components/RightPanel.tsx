@@ -86,10 +86,8 @@ const LABELS = {
 function Section({ title, open, onToggle, children }: SectionProps) {
   return (
     <section className="panel-section">
-      <button type="button" className="panel-section-header" onClick={onToggle}>
-        <span className="panel-section-caret" aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
+      <button type="button" className="panel-section-header" aria-expanded={open} onClick={onToggle}>
+        <span className="panel-section-caret" aria-hidden="true" />
         <span>{title}</span>
       </button>
 

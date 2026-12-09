@@ -84,6 +84,7 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
     </div>
     <textarea className="plain-text-insert-textarea" aria-label="待插入的纯文本" placeholder="请输入文本" value={text} rows={7} onChange={(event) => { setText(event.target.value); setStatusText("") }} />
     <div className="panel-actions"><button type="button" onClick={insert} disabled={result.lines.length === 0}>{TEXT.insert}</button><button type="button" onClick={() => { setText(""); setStatusText(""); setExcludedSpeakers(new Set()) }}>{TEXT.clear}</button></div>
+    <div className="plain-text-insert-status panel-hint" role="status">{statusText || (result.lines.length === 0 ? TEXT.empty : "")}</div>
     <details className="plain-text-match-settings">
       <summary>匹配设置</summary>
       <div className="plain-text-match-body">
@@ -99,6 +100,5 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
         </fieldset>
       </div>
     </details>
-    <div className="panel-hint">{statusText || (result.lines.length === 0 ? TEXT.empty : "")}</div>
   </div>
 }
