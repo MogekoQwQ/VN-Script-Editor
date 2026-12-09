@@ -350,6 +350,11 @@ code {
   padding: 0;
 }
 
+::highlight(vn-search-text) {
+  background-color: #ffeb91;
+  color: inherit;
+}
+
 .search-scope,
 .search-scope label {
   display: flex;
