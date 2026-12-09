@@ -952,6 +952,8 @@ code {
   resize: vertical;
 }
 
+.plain-text-insert-textarea::placeholder { color: #9ca3af; opacity: 1; }
+
 .plain-text-match-settings summary,
 .stats-details summary { cursor: pointer; user-select: none; font-weight: 600; }
 .stats-details > .writing-stats { padding-top: 6px; }
