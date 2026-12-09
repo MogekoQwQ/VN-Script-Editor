@@ -800,6 +800,30 @@ code {
   text-align: right;
 }
 
+.external-step-input { appearance: textfield; -moz-appearance: textfield; }
+.external-step-input::-webkit-inner-spin-button,
+.external-step-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.number-step-buttons { display: grid; grid-template-rows: repeat(2, 12px); }
+.right-panel .number-step-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 12px;
+  min-height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1;
+  user-select: none;
+}
+.right-panel .number-step-button:hover:not(:disabled) { background: rgba(100, 116, 139, 0.1); }
+.right-panel .number-step-button:disabled { opacity: 0.35; cursor: default; }
+.right-panel .number-step-button:focus-visible { outline: 1px solid #64748b; }
+
 .stats-list {
   display: flex;
   flex-direction: column;

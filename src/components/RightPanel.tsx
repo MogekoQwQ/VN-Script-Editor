@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode, type Ref } from "react"
+import { useLayoutEffect, useState, type ReactNode, type Ref } from "react"
 import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { AboutPanel } from "./AboutPanel"
 import { CharacterMapEditor } from "./CharacterMapEditor"
@@ -7,6 +7,8 @@ import { PlainTextInsertPanel, type PlainTextInsertPayload } from "./PlainTextIn
 import { SavePanel } from "./SavePanel"
 import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
+import { NumberSettingInput } from "./NumberSettingInput"
+import { clampEditorFontSize, clampReadingWrapChars } from "../utils/projectMigration"
 import type { SearchScope } from "../utils/search"
 import type { RangeStats, StatsSnapshot } from "../utils/stats"
 import { loadEditorUiState, type SidebarSectionKey } from "../utils/editorUiStorage"
@@ -141,48 +143,12 @@ export function RightPanel({
   onSearchFocusChange
 }: RightPanelProps) {
   const [showCharacterStatistics, setShowCharacterStatistics] = useState(true)
-  const [readingWrapInput, setReadingWrapInput] = useState(
-    String(project.settings.readingWrapChars ?? 32)
-  )
-  const [editorFontSizeInput, setEditorFontSizeInput] = useState(
-    String(project.settings.editorFontSize ?? 16)
-  )
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
   useEditorUiCache({ sidebarSections: openSections })
 
   useLayoutEffect(() => {
     if (searchFocusRequest > 0) setOpenSections((sections) => ({ ...sections, search: true }))
   }, [searchFocusRequest])
-
-  useEffect(() => {
-    setReadingWrapInput(String(project.settings.readingWrapChars ?? 32))
-  }, [project.settings.readingWrapChars])
-
-  useEffect(() => {
-    setEditorFontSizeInput(String(project.settings.editorFontSize ?? 16))
-  }, [project.settings.editorFontSize])
-
-  const commitReadingWrapInput = () => {
-    const trimmedValue = readingWrapInput.trim()
-
-    if (trimmedValue === "") {
-      setReadingWrapInput(String(project.settings.readingWrapChars ?? 32))
-      return
-    }
-
-    onReadingWrapCharsChange(Number(trimmedValue))
-  }
-
-  const commitEditorFontSizeInput = () => {
-    const trimmedValue = editorFontSizeInput.trim()
-
-    if (trimmedValue === "") {
-      setEditorFontSizeInput(String(project.settings.editorFontSize ?? 16))
-      return
-    }
-
-    onEditorFontSizeChange(Number(trimmedValue))
-  }
 
   const toggleSection = (section: SectionKey) => {
     setOpenSections((current) => ({
@@ -246,52 +212,10 @@ export function RightPanel({
           />
         </label>
 
-        <label className="panel-field">
-          <span className="panel-field-label">{LABELS.readingWrap}</span>
-          <div className="panel-inline-control">
-            <input
-              className="reading-wrap-input"
-              type="number"
-              min={16}
-              max={60}
-              step={1}
-              value={readingWrapInput}
-              onChange={(event) => setReadingWrapInput(event.target.value)}
-              onBlur={commitReadingWrapInput}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  commitReadingWrapInput()
-                  event.currentTarget.blur()
-                }
-              }}
-            />
-          </div>
-        </label>
-
-        <label className="panel-field">
-          <span className="panel-field-label">{LABELS.editorFontSize}</span>
-          <div className="panel-inline-control">
-            <input
-              className="reading-wrap-input"
-              type="number"
-              min={11}
-              max={22}
-              step={1}
-              value={editorFontSizeInput}
-              onChange={(event) => setEditorFontSizeInput(event.target.value)}
-              onBlur={commitEditorFontSizeInput}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  commitEditorFontSizeInput()
-                  event.currentTarget.blur()
-                }
-              }}
-            />
-            <span className="panel-inline-suffix">px</span>
-          </div>
-        </label>
+        <NumberSettingInput label={LABELS.readingWrap} value={project.settings.readingWrapChars ?? 32}
+          min={16} max={60} normalize={clampReadingWrapChars} onValueChange={onReadingWrapCharsChange} />
+        <NumberSettingInput label={LABELS.editorFontSize} value={project.settings.editorFontSize ?? 16}
+          min={11} max={22} suffix="px" normalize={clampEditorFontSize} onValueChange={onEditorFontSizeChange} />
 
         <StatsPanel stats={statistics.total} rangeStats={rangeStats} isRangeDragging={isRangeDragging} />
       </Section>
