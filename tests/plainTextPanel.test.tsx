@@ -11,6 +11,7 @@ for (const removed of ["备注行数", "标题行数", "识别内部分支标记
 assert(html.includes('placeholder="请输入文本"'))
 assert(html.indexOf('class="plain-text-insert-preview"') < html.indexOf('<textarea'))
 assert(html.indexOf('<textarea') < html.indexOf('class="panel-actions"'))
+assert(html.indexOf('class="panel-actions"') < html.indexOf('<details class="plain-text-match-settings">'))
 assert.equal((html.match(/type="radio"/g) ?? []).length, 6)
 assert.equal((html.match(/type="checkbox"/g) ?? []).length, 2)
 assert(html.includes('disabled="">插入到脚本'))

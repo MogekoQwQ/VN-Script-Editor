@@ -74,6 +74,16 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
   }
 
   return <div className="plain-text-insert-panel">
+    {provisional.speakerCandidates.length > 0 ? <fieldset className="plain-text-insert-options"><legend>{TEXT.speakerConfirmation}</legend>
+      {provisional.speakerCandidates.map((candidate) => <label key={candidate.speaker} className="plain-text-insert-check"><input type="checkbox" checked={!excludedSpeakers.has(candidate.speaker)} onChange={(event) => toggleExcluded(candidate.speaker, event.target.checked)} /><span>{`${candidate.speaker}\uFF08${candidate.count} \u884C\uFF09`}</span></label>)}
+    </fieldset> : null}
+    <div className="plain-text-insert-preview">
+      <div>{TEXT.inputLines}{"\uFF1A"}{result.stats.totalInputLines}</div><div>{TEXT.importedLines}{"\uFF1A"}{result.stats.importedLines}</div>
+      <div>{TEXT.dialogueLines}{"\uFF1A"}{result.stats.dialogueLines}</div><div>{TEXT.narrationLines}{"\uFF1A"}{result.stats.narrationLines}</div>
+      <div>{TEXT.speakerCount}{"\uFF1A"}{result.stats.speakerCount}</div>
+    </div>
+    <textarea className="plain-text-insert-textarea" aria-label="待插入的纯文本" placeholder="请输入文本" value={text} rows={7} onChange={(event) => { setText(event.target.value); setStatusText("") }} />
+    <div className="panel-actions"><button type="button" onClick={insert} disabled={result.lines.length === 0}>{TEXT.insert}</button><button type="button" onClick={() => { setText(""); setStatusText(""); setExcludedSpeakers(new Set()) }}>{TEXT.clear}</button></div>
     <details className="plain-text-match-settings">
       <summary>匹配设置</summary>
       <div className="plain-text-match-body">
@@ -89,16 +99,6 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
         </fieldset>
       </div>
     </details>
-    {provisional.speakerCandidates.length > 0 ? <fieldset className="plain-text-insert-options"><legend>{TEXT.speakerConfirmation}</legend>
-      {provisional.speakerCandidates.map((candidate) => <label key={candidate.speaker} className="plain-text-insert-check"><input type="checkbox" checked={!excludedSpeakers.has(candidate.speaker)} onChange={(event) => toggleExcluded(candidate.speaker, event.target.checked)} /><span>{`${candidate.speaker}\uFF08${candidate.count} \u884C\uFF09`}</span></label>)}
-    </fieldset> : null}
-    <div className="plain-text-insert-preview">
-      <div>{TEXT.inputLines}{"\uFF1A"}{result.stats.totalInputLines}</div><div>{TEXT.importedLines}{"\uFF1A"}{result.stats.importedLines}</div>
-      <div>{TEXT.dialogueLines}{"\uFF1A"}{result.stats.dialogueLines}</div><div>{TEXT.narrationLines}{"\uFF1A"}{result.stats.narrationLines}</div>
-      <div>{TEXT.speakerCount}{"\uFF1A"}{result.stats.speakerCount}</div>
-    </div>
-    <textarea className="plain-text-insert-textarea" aria-label="待插入的纯文本" placeholder="请输入文本" value={text} rows={7} onChange={(event) => { setText(event.target.value); setStatusText("") }} />
-    <div className="panel-actions"><button type="button" onClick={insert} disabled={result.lines.length === 0}>{TEXT.insert}</button><button type="button" onClick={() => { setText(""); setStatusText(""); setExcludedSpeakers(new Set()) }}>{TEXT.clear}</button></div>
     <div className="panel-hint">{statusText || (result.lines.length === 0 ? TEXT.empty : "")}</div>
   </div>
 }
