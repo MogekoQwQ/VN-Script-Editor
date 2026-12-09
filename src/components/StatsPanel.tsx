@@ -43,7 +43,7 @@ export function StatsPanel({ stats, rangeStats, isRangeDragging }: StatsPanelPro
       <div className="project-stats"><StatsRows stats={stats} /></div>
       <div className="range-stats">
         <div className="panel-hint">选区统计</div>
-        {!isRangeDragging && (rangeStats ? <StatsRows stats={rangeStats.stats} range /> : <div className="panel-hint">请选择范围</div>)}
+        {!isRangeDragging && rangeStats ? <StatsRows stats={rangeStats.stats} range /> : <div className="panel-hint">请选择范围</div>}
       </div>
     </div>
   </details>
