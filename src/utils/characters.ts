@@ -1,11 +1,20 @@
 import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { DEFAULT_CHARACTER_COLOR } from "./colors"
-import { isRoleSpeaker, normalizeSpeaker } from "./lineTypes"
+import { isRoleSpeaker, MENU_SPEAKERS, normalizeSpeaker } from "./lineTypes"
 
 export type SpeakerSuggestion = {
   displayName: string
   id: string
   matchValues: string[]
+}
+
+export function filterSpeakerSuggestions(options: SpeakerSuggestion[], query: string): SpeakerSuggestion[] {
+  const normalized = normalizeSpeaker(query).toLowerCase()
+  if (!normalized || normalized === "#") return []
+  if (normalized.startsWith("#")) return MENU_SPEAKERS
+    .filter((marker) => marker.startsWith(normalized))
+    .map((marker) => ({ displayName: marker, id: "", matchValues: [marker] }))
+  return options.filter((option) => option.matchValues.some((value) => value.includes(normalized)))
 }
 
 export function quoteRenpySpeakerName(name: string): string {

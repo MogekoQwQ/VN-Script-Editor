@@ -1,5 +1,5 @@
 import type { ScriptLine } from "../types"
-import { getHeadingLevel, isNarrationSpeaker, isNoteSpeaker } from "./lineTypes"
+import { getHeadingLevel, isMenuSpeaker, isNarrationSpeaker, isNoteSpeaker } from "./lineTypes"
 
 export function serializeLinesForPlainText(lines: ScriptLine[]): string {
   return lines
@@ -8,6 +8,7 @@ export function serializeLinesForPlainText(lines: ScriptLine[]): string {
       const headingLevel = getHeadingLevel(speaker)
 
       if (headingLevel) return `#${headingLevel} ${line.content}`.trimEnd()
+      if (isMenuSpeaker(speaker)) return `${speaker} ${line.content}`.trimEnd()
       if (isNoteSpeaker(speaker)) return `# ${line.content}`.trimEnd()
       if (isNarrationSpeaker(speaker)) return line.content
 

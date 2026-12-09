@@ -34,7 +34,7 @@ export function SpeakerAutocomplete({
           onMouseEnter={() => onHover(index)}
         >
           <span>{option.displayName}</span>
-          <code>{option.id}</code>
+          {option.id ? <code>{option.id}</code> : null}
         </button>
       ))}
     </div>

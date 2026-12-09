@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
 import type { ScriptLine } from "../types"
-import type { SpeakerSuggestion } from "../utils/characters"
+import { filterSpeakerSuggestions, type SpeakerSuggestion } from "../utils/characters"
 import { getHeadingLevel, isNarrationSpeaker, isNoteSpeaker } from "../utils/lineTypes"
 import type { FocusField } from "./Editor"
 import { SpeakerAutocomplete } from "./SpeakerAutocomplete"
@@ -76,9 +76,8 @@ function LineEditorComponent(props: LineEditorProps) {
   const variant = getLineVariant(line.speaker)
   const isEndMenu = line.speaker.trim() === "#endmenu"
   const filteredSpeakerOptions = useMemo(() => {
-    const query = line.speaker.trim().toLowerCase()
-    if (!isSpeakerFocused || !query) return []
-    return speakerOptions.filter((option) => option.matchValues.some((value) => value.includes(query)))
+    if (!isSpeakerFocused) return []
+    return filterSpeakerSuggestions(speakerOptions, line.speaker)
   }, [isSpeakerFocused, line.speaker, speakerOptions])
 
   useLayoutEffect(() => { resizeTextarea(contentElementRef.current, true) }, [line.content, variant, readingWrapChars, editorFontSize, editingField])

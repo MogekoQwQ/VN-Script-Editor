@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode, type Ref } from "react"
-import type { CharacterMap, CharacterProfile, ScriptLine, VNProject } from "../types"
+import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { AboutPanel } from "./AboutPanel"
 import { CharacterMapEditor } from "./CharacterMapEditor"
 import { ExportPanel } from "./ExportPanel"
-import { PlainTextInsertPanel, type PlainTextInsertMode } from "./PlainTextInsertPanel"
+import { PlainTextInsertPanel, type PlainTextInsertPayload } from "./PlainTextInsertPanel"
 import { SavePanel } from "./SavePanel"
 import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
@@ -48,11 +48,7 @@ type RightPanelProps = {
   searchInputRef?: Ref<HTMLInputElement>
   onExportProjectFile: () => void
   onImportProjectFile: (file: File) => void | Promise<void>
-  onInsertPlainText: (payload: {
-    lines: ScriptLine[]
-    characterIdHints: Record<string, string>
-    insertMode: PlainTextInsertMode
-  }) => boolean
+  onInsertPlainText: (payload: PlainTextInsertPayload) => boolean
   onCreateBlankProject: () => void
   onResetToDefaultProject: () => void
   onClearLocalProject: () => void

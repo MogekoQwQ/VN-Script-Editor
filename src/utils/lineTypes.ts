@@ -24,8 +24,10 @@ export function isSpecialSpeaker(speaker: string): boolean {
 }
 
 export function isMenuSpeaker(speaker: string): boolean {
-  return ["#menu", "#option", "#endmenu"].includes(normalizeSpeaker(speaker))
+  return MENU_SPEAKERS.some((marker) => marker === normalizeSpeaker(speaker))
 }
+
+export const MENU_SPEAKERS = ["#menu", "#option", "#endmenu"] as const
 
 export function isCharacterSpeakerName(speaker: string): boolean {
   return !isSpecialSpeaker(speaker)

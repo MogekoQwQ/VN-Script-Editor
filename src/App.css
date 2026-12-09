@@ -934,12 +934,8 @@ code {
   resize: vertical;
 }
 
-.plain-text-insert-option {
-  display: grid;
-  gap: 4px;
-  color: #4b5563;
-  font-size: 12px;
-}
+.plain-text-match-settings summary { cursor: pointer; user-select: none; font-weight: 600; }
+.plain-text-match-body { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 
 .plain-text-insert-options {
   display: grid;
