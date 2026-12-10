@@ -16,6 +16,7 @@ import { defaultProject } from "./data/defaultProject"
 import type { CharacterMap, CharacterProfile, ScriptLine, VNProject } from "./types"
 import { areProjectsEqual, cloneProject, getProjectHistoryAction, pushHistorySnapshot, resolveHistoryFocus } from "./utils/history"
 import { createLineId } from "./utils/ids"
+import { createAsyncProjectScope } from "./utils/asyncProjectScope"
 import {
   pasteClipboardLines,
   getLineRange,
@@ -205,7 +206,10 @@ export default function App() {
     canWrite: () => writer.canWrite,
     onConflict: () => { setExternalChanged(true); writer.conflict() }
   }))
-  const canEdit = () => storage.writable
+  const [asyncScope] = useState(createAsyncProjectScope)
+  const renderSession = asyncScope.session
+  const isCurrentSession = () => asyncScope.isSession(renderSession)
+  const canEdit = () => isCurrentSession() && storage.writable
   const [recovery, setRecovery] = useState(() => {
     const result = initialProjectState.localResult
     return result.kind === "invalid" || result.kind === "unavailable" ? result : null
@@ -215,18 +219,18 @@ export default function App() {
   const [undoStack, setUndoStack] = useState<VNProject[]>([])
   const [redoStack, setRedoStack] = useState<VNProject[]>([])
   const initialLineId = resolveCachedFocus(initialProjectState.project.lines, initialUiState.activeLineId)
-  const [activeLineId, setActiveLineId] = useState<string | null>(initialLineId)
-  const [lastFocusedLineId, setLastFocusedLineId] = useState<string | null>(initialLineId)
+  const [activeLineId, setActiveLineIdState] = useState<string | null>(initialLineId)
+  const [lastFocusedLineId, setLastFocusedLineIdState] = useState<string | null>(initialLineId)
   const [typewriterMode, setTypewriterMode] = useState(initialUiState.typewriterMode)
   const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(initialUiState.outlineCollapsed)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(initialUiState.sidebarCollapsed)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
   const [focusRequest, setFocusRequest] = useState<FocusTarget>(null)
   const [scrollRequest, setScrollRequest] = useState<ScrollTarget>(() => initialLineId && initialLineId !== initialProjectState.project.lines[0]?.id ? { lineId: initialLineId, requestKey: createLineId() } : null)
-  const [lineRangeSelection, setLineRangeSelection] = useState<LineRangeSelection | null>(
+  const [lineRangeSelection, setLineRangeSelectionState] = useState<LineRangeSelection | null>(
     initialLineId ? { anchorLineId: initialLineId, focusLineId: initialLineId } : null
   )
-  const [lineClipboard, setLineClipboard] = useState<LineClipboard>({ lines: [], plainText: "" })
+  const [lineClipboard, setLineClipboardState] = useState<LineClipboard>({ lines: [], plainText: "" })
   const [isTextEditing, setIsTextEditing] = useState(false)
   const [isRangeDragging, setIsRangeDragging] = useState(false)
   const [operationStatusText, setOperationStatusText] = useState("")
@@ -256,6 +260,25 @@ export default function App() {
   const activeLineIdRef = useRef(activeLineId)
   const lastFocusedLineIdRef = useRef(lastFocusedLineId)
   const lineClipboardRef = useRef(lineClipboard)
+  const setActiveLineId = (value: string | null) => {
+    if (activeLineIdRef.current !== value) asyncScope.changeTarget()
+    activeLineIdRef.current = value
+    setActiveLineIdState(value)
+  }
+  const setLastFocusedLineId = (value: string | null) => {
+    lastFocusedLineIdRef.current = value
+    setLastFocusedLineIdState(value)
+  }
+  const setLineRangeSelection = (value: LineRangeSelection | null) => {
+    const previous = lineRangeSelectionRef.current
+    if (previous?.anchorLineId !== value?.anchorLineId || previous?.focusLineId !== value?.focusLineId) asyncScope.changeTarget()
+    lineRangeSelectionRef.current = value
+    setLineRangeSelectionState(value)
+  }
+  const setLineClipboard = (value: LineClipboard) => {
+    lineClipboardRef.current = value
+    setLineClipboardState(value)
+  }
   const pendingEditSnapshotRef = useRef<VNProject | null>(null)
   // Focus belongs to history UI state, never to the saved project file.
   const historyFocusRef = useRef(new WeakMap<VNProject, LineRangeSelection>())
@@ -301,22 +324,7 @@ export default function App() {
   }, [redoStack])
 
   useEffect(() => {
-    lineRangeSelectionRef.current = lineRangeSelection
-  }, [lineRangeSelection])
-
-  useEffect(() => {
-    activeLineIdRef.current = activeLineId
-  }, [activeLineId])
-
-  useEffect(() => {
-    lastFocusedLineIdRef.current = lastFocusedLineId
-  }, [lastFocusedLineId])
-
-  useEffect(() => {
-    lineClipboardRef.current = lineClipboard
-  }, [lineClipboard])
-
-  useEffect(() => {
+    if (!isCurrentSession()) return
     const lineIds = new Set(project.lines.map((line) => line.id))
     const fallbackLineId =
       (activeLineId && lineIds.has(activeLineId) ? activeLineId : null) ??
@@ -384,12 +392,14 @@ export default function App() {
 
   const beginProjectEdit = () => {
     if (!canEdit()) return
+    asyncScope.changeTarget()
     if (!pendingEditSnapshotRef.current) {
       pendingEditSnapshotRef.current = createHistorySnapshot()
     }
   }
 
   const finalizePendingEdit = () => {
+    if (!isCurrentSession()) return
     if (!canEdit()) { pendingEditSnapshotRef.current = null; return }
     const beforeEditSnapshot = pendingEditSnapshotRef.current
 
@@ -438,6 +448,8 @@ export default function App() {
   }
 
   const requestFocus = (lineId: string, field: FocusField) => {
+    if (!isCurrentSession()) return
+    asyncScope.changeTarget()
     setActiveLineId(lineId)
     setLastFocusedLineId(lineId)
     setLineRangeSelection({ anchorLineId: lineId, focusLineId: lineId })
@@ -450,6 +462,7 @@ export default function App() {
   }
 
   const requestScroll = (lineId: string) => {
+    if (!isCurrentSession()) return
     setScrollRequest({
       lineId,
       requestKey: createLineId()
@@ -457,6 +470,7 @@ export default function App() {
   }
 
   const setScriptFocus = (lineId: string) => {
+    if (!isCurrentSession()) return
     setActiveLineId(lineId)
     setLastFocusedLineId(lineId)
     setLineRangeSelection({ anchorLineId: lineId, focusLineId: lineId })
@@ -465,7 +479,7 @@ export default function App() {
 
   const [editorSession, setEditorSession] = useState(0)
   const replaceProjectState = (nextProject: VNProject, operationMessage: string) => {
-    if (!writer.canWrite || storage.conflicted) return
+    if (!isCurrentSession() || !writer.canWrite || storage.conflicted) return
     const wasBlocked = storage.blocked
     if (wasBlocked && !storage.replaceAfterConfirmation(createProjectSaveSnapshot(nextProject))) {
       setOperationStatusText("替换失败：无法读取或写入本地存储，原数据保护仍然有效。")
@@ -477,6 +491,7 @@ export default function App() {
   }
 
   const installProjectState = (nextProject: VNProject, persisted: boolean) => {
+    asyncScope.reset()
     autosave.replace(nextProject, persisted)
     saveEditorUiState({ collapsedOutlineIds: [], activeLineId: nextProject.lines[0]?.id ?? null })
     setEditorSession(session => session + 1)
@@ -496,6 +511,7 @@ export default function App() {
     setFocusRequest(null)
     setScrollRequest(null)
     setIsTextEditing(false)
+    setIsRangeDragging(false)
     setSearchStatusText("")
   }
 
@@ -551,11 +567,13 @@ export default function App() {
   }
 
   const handleActiveLineChange = (lineId: string) => {
+    if (!isCurrentSession()) return
     setActiveLineId(lineId)
     setLastFocusedLineId(lineId)
   }
 
   const handleTextEditFocus = (lineId: string) => {
+    if (!isCurrentSession()) return
     setActiveLineId(lineId)
     setLastFocusedLineId(lineId)
     setLineRangeSelection({ anchorLineId: lineId, focusLineId: lineId })
@@ -567,6 +585,7 @@ export default function App() {
   }
 
   const handleBeginRangeSelection = (lineId: string, extend: boolean) => {
+    if (!isCurrentSession()) return
     const anchorLineId = extend && lineRangeSelectionRef.current
       ? lineRangeSelectionRef.current.anchorLineId
       : lineId
@@ -576,6 +595,7 @@ export default function App() {
   }
 
   const handleExtendRangeSelection = (lineId: string) => {
+    if (!isCurrentSession()) return
     const currentSelection = lineRangeSelectionRef.current
     if (!currentSelection) return
     setLineRangeSelection({ ...currentSelection, focusLineId: lineId })
@@ -677,6 +697,7 @@ export default function App() {
   const getRangeLines = () => getLineRange(projectRef.current.lines, lineRangeSelectionRef.current)
 
   const handleCopyRange = () => {
+    if (!isCurrentSession()) return
     if (rangeVisibilityGuard.current?.() === false) return
     const copiedLines = getRangeLines().map((line) => ({ ...line }))
     if (copiedLines.length === 0) return
@@ -688,6 +709,7 @@ export default function App() {
   }
 
   const removeCurrentRange = () => {
+    if (!canEdit()) return
     if (rangeVisibilityGuard.current?.() === false) return
     const selectedLines = getRangeLines()
     if (selectedLines.length === 0) return
@@ -703,11 +725,24 @@ export default function App() {
 
   const pasteAtScriptLevel = async () => {
     if (!canEdit()) return
-    const permissionToken = writer.epoch
     if (rangeVisibilityGuard.current?.() === false) return
-    const systemText = await readExternalPlainText()
-    if (!writer.isCurrent(permissionToken) || !canEdit()) return
+    const selectedLines = getRangeLines()
+    const anchorLineId = selectedLines[selectedLines.length - 1]?.id ?? activeLineIdRef.current ?? lastFocusedLineIdRef.current
+    if (!anchorLineId || !projectRef.current.lines.some(line => line.id === anchorLineId)) {
+      setOperationStatusText("粘贴已取消：无法确定插入位置。")
+      return
+    }
+    const request = asyncScope.begin("paste")
+    const permissionToken = writer.epoch
     const internalClipboard = lineClipboardRef.current
+    const systemText = await readExternalPlainText()
+    if (!writer.isCurrent(permissionToken) || !canEdit() || !asyncScope.isCurrent(request)) return
+    if (!asyncScope.isTargetCurrent(request) || !projectRef.current.lines.some(line => line.id === anchorLineId)) {
+      asyncScope.finish(request)
+      setOperationStatusText("粘贴已取消：操作位置已改变或目标行已删除，请重新粘贴。")
+      return
+    }
+    asyncScope.finish(request)
     const normalizedSystemText = systemText?.replace(/\r\n/g, "\n") ?? null
     const useInternalClipboard =
       internalClipboard.lines.length > 0 &&
@@ -719,12 +754,6 @@ export default function App() {
         : []
     if (clipboardLines.length === 0) return
 
-    const selectedLines = getRangeLines()
-    const anchorLineId =
-      selectedLines[selectedLines.length - 1]?.id ??
-      activeLineIdRef.current ??
-      lastFocusedLineIdRef.current ??
-      null
     commitProjectUpdate((currentProject) => {
       const result = pasteClipboardLines(currentProject.lines, clipboardLines, anchorLineId)
       if (result.insertedLineIds.length === 0) return currentProject
@@ -920,30 +949,41 @@ export default function App() {
   }
 
   const handleImportProjectFile = async (file: File) => {
-    if (!writer.canWrite || storage.conflicted) return
+    if (!isCurrentSession() || !writer.canWrite || storage.conflicted) return
+    const request = asyncScope.begin("import")
+    const startingProject = projectRef.current
     const permissionToken = writer.epoch
     try {
       const rawText = await file.text()
-      if (!writer.isCurrent(permissionToken)) return
+      if (!writer.isCurrent(permissionToken) || !asyncScope.isCurrent(request)) return
       let parsedValue: unknown
 
       try {
         parsedValue = JSON.parse(rawText) as unknown
       } catch {
+        asyncScope.finish(request)
         setOperationStatusText("导入失败：JSON 格式错误。")
         return
       }
 
       const validationError = getProjectValidationError(parsedValue)
       if (validationError) {
+        asyncScope.finish(request)
         setOperationStatusText(`导入失败：${validationError}`)
         return
       }
       const importedProject = normalizeProjectData(parsedValue)
       if (!importedProject) throw new Error("invalid project")
 
-      const confirmed = window.confirm(storage.blocked ? "导入将替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "导入项目会替换当前内容。确定继续吗？")
+      const changedDuringRead = startingProject !== projectRef.current
+      const replacementPrompt = storage.blocked
+        ? "导入将替换受保护的本地原始数据。请先下载备份。确定替换吗？"
+        : "导入项目会替换当前内容。确定继续吗？"
+      const confirmed = window.confirm(
+        (changedDuringRead ? "读取文件期间当前项目已修改。导入将替换最新内容，请确认已备份。\n" : "") + replacementPrompt
+      )
 
+      if (!asyncScope.finish(request) || !writer.isCurrent(permissionToken)) return
       if (!confirmed) {
         return
       }
@@ -951,12 +991,12 @@ export default function App() {
       const stampedImportedProject = stampProjectMeta(importedProject)
       replaceProjectState(stampedImportedProject, "已导入项目")
     } catch {
-      if (writer.isCurrent(permissionToken)) setOperationStatusText("导入失败：文件不是有效的项目文件。")
+      if (writer.isCurrent(permissionToken) && isCurrentSession() && asyncScope.finish(request)) setOperationStatusText("导入失败：文件不是有效的项目文件。")
     }
   }
 
   const handleCreateBlankProject = () => {
-    if (!writer.canWrite || storage.conflicted) return
+    if (!isCurrentSession() || !writer.canWrite || storage.conflicted) return
     const confirmed = window.confirm(
       storage.blocked ? "这会以空白项目替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "这会替换当前编辑内容。请确认已经导出项目文件。确定新建空白项目吗？"
     )
@@ -969,7 +1009,7 @@ export default function App() {
   }
 
   const handleResetToDefaultProject = () => {
-    if (!writer.canWrite || storage.conflicted) return
+    if (!isCurrentSession() || !writer.canWrite || storage.conflicted) return
     const confirmed = window.confirm(
       storage.blocked ? "这会以示例项目替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "这会替换当前编辑内容。请确认已经导出项目文件。确定重置为示例项目吗？"
     )
@@ -1213,6 +1253,7 @@ export default function App() {
         setSearchFocusRequest((request) => request + 1)
         setIsSearchFocused(true)
         requestAnimationFrame(() => {
+          if (!isCurrentSession()) return
           searchInputRef.current?.focus()
           searchInputRef.current?.select()
         })
@@ -1322,8 +1363,9 @@ export default function App() {
 
       <Editor
         readOnly={!canEdit()}
-        onRangeDragChange={setIsRangeDragging}
+        onRangeDragChange={dragging => { if (isCurrentSession()) setIsRangeDragging(dragging) }}
         onSelectChapter={(selection) => {
+          if (!isCurrentSession()) return
           setLineRangeSelection(selection)
           setActiveLineId(selection.focusLineId)
           setLastFocusedLineId(selection.focusLineId)
@@ -1353,6 +1395,7 @@ export default function App() {
         onContentChange={handleContentChange}
         onBeginTextEdit={beginProjectEdit}
         onEndTextEdit={() => {
+          if (!isCurrentSession()) return
           setIsTextEditing(false)
           finalizePendingEdit()
         }}

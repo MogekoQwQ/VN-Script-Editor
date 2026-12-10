@@ -46,8 +46,8 @@ export function SavePanel({
       return
     }
 
+    event.currentTarget.value = ""
     await onImportProjectFile(file)
-    event.target.value = ""
   }
 
   return (

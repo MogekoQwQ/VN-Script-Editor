@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2/S3/D1 已更新恢复、写入边界、自动保存、单写入者协调及项目校验迁移，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2/S3/D1/A1 已更新恢复、写入边界、自动保存、单写入者协调、项目校验迁移及异步会话隔离，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -33,7 +33,7 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - [useScrollbarDrag.ts](../src/hooks/useScrollbarDrag.ts) 在原生滚动条拖动时冻结表面高度、暂停程序补偿，释放按行 ID/偏移恢复并保持贴底；不是关闭真实测高。
 - 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 每次扩选构造集合，App 焦点校正也扫描全文。
 - `typewriterMode` 居中依赖 activeLineId 和 visibleIndexes，因此普通输入可重复触发；主动 reveal 与历史恢复可能展开折叠，目标尚未满足。
-- [lineOperations.ts](../src/utils/lineOperations.ts) 解析完整范围、复制插入时生成新 ID；[clipboard.ts](../src/utils/clipboard.ts) 提供结构行/系统纯文本校验与原生读写。异步 paste 当前返回后才找插入目标，无会话保护；没有边缘自动滚动。
+- [lineOperations.ts](../src/utils/lineOperations.ts) 解析完整范围、复制插入时生成新 ID；[clipboard.ts](../src/utils/clipboard.ts) 提供结构行/系统纯文本校验与原生读写。App 在读取前捕获粘贴目标，并按 A1 检查会话/请求及目标有效性；没有边缘自动滚动。
 
 ## 4. 结构、角色、查找与面板
 
@@ -53,19 +53,22 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - [recoveryBackup.ts](../src/utils/recoveryBackup.ts) 将捕获原文作为 text/plain 下载，异常返回 false；界面仅报告“已发起下载”，不承诺磁盘已保存。不可读时无备份按钮，可刷新重试。
 - S2：[autosave.ts](../src/utils/autosave.ts) 的 createAutosave 以引用/修改版本跟踪最新项目及成功持久化版本；每次 update 只更新引用、状态和计时器，700ms 尾随防抖与首个待保存变更起 3000ms 期限并行。仅实际 write 时生成快照并经 S1 storage.save 序列化一次；失败保留 dirty/失败状态，后续编辑、生命周期或手动重试可以再次保存，不在空闲失败时无限重试。参数为当前实现选择，非绝对实时保障。
 - bindAutosaveLifecycle 监听 document.visibilitychange(hidden) 和 window.pagehide，补写最新引用；去重已成功版本。清理只移除监听/取消计时器，不把 StrictMode effect 清理当退出保存。新建/导入/重置经 replace 取消旧期限并建立新版本；S1 明确替换已写成功时直接标记该版本已保存。遗留 clear 使用 suspend，直到下次实际变更才重新保存。
-- [projectSaveSnapshot.ts](../src/utils/projectSaveSnapshot.ts) 为自动保存与项目导出共用同步快照入口：共享不可变 lines、复制外层/meta；按现有名称规则补缺失角色资料，保留已有资料/排序，不修改活动项目、DOM 焦点、原生历史或编辑事务。S1 阻断后明确替换也通过此快照写入。正式 speaker trim、资料清理和完整模型校验仍留 D1/R1，不新增 pending speaker 文件格式。
+- [projectSaveSnapshot.ts](../src/utils/projectSaveSnapshot.ts) 为自动保存与项目导出共用同步快照入口：共享不可变 lines、复制外层/meta；按现有名称规则补缺失角色资料，保留已有资料/排序，不修改活动项目、DOM 焦点、原生历史或编辑事务。S1 阻断后明确替换也通过此快照写入。快照保留活动 speaker 临时空白，D1 在导入/恢复候选中 trim 并校验模型；完成操作的完整资料同步/清理仍属 R1，不新增 pending speaker 文件格式。
 - SavePanel 的本地保存状态来自调度器，导入/下载等提示由独立 operationStatusText 维护；下载成功发起不改变已持久化版本。失败保留提示并提供重试；[AutosaveFailureNotice.tsx](../src/components/AutosaveFailureNotice.tsx) 在折叠面板外显示非模态警示，不主动抢焦点。visibility/pagehide 是尽力补写，进程终止、后台节流、存储权限/配额失败仍有限制。S3 协调见下文。
 - S3：[singleWriter.ts](../src/utils/singleWriter.ts) 以 `vn-script-editor-current-project:writer` 为锁名，使用同源 [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) 的 exclusive/ifAvailable；持锁回调等待释放 Promise。无排队接管、steal、心跳或超时抢占。启动先只读，缺少能力/申请失败保持只读可导出。
 - App 在持锁回调内重新 readLocalProject，storage.reset 更新原文基线，再 installProjectState 安装最新项目、清理历史/焦点/剪贴板并以会话 key 重挂载 Editor/Outline/RightPanel；完成后才发布 writer 状态、恢复 S2。初始化载入只作只读预览，不作为之后取得权限的保存源。非持有者不实时同步正文，只提示本地已更新，可主动重读/申请。
 - createProjectStorage 默认无权限，不再隐式允许写入。save/clear/明确替换均要求有效租约；每次实际写入前读取存储与 expectedRaw 精确比较，成功才推进基线。storage 事件只处理项目键/clear（忽略 UI/sessionStorage），focus/visible 时也核对；读取当前值以忽略过期事件载荷。发现变化撤销写权、取消保存定时器，保留当前内存用于导出，不自动用外部数据覆盖活动文本。
 - WriterAccessNotice 提供状态、主动“保存并释放编辑权”和“重新读取并申请编辑权”。释放前补写失败则继续持锁以便重试/备份；真实 pagehide/freeze 必须释放，失败时保留 conflict 只读状态，pageshow/resume 不自动丢弃未保存副本。正常恢复重新申请并重读；仅 hidden 不释放。失效请求按权限 epoch 丢弃；StrictMode 重启先等待本实例过期请求释放，防止误持锁/自竞争。
-- UI 禁用正文编辑及项目资料/替换/行写操作；App 公共更新/历史入口同时检查实时权限，存储闸门是最终边界。字段文本原生复制、整行复制、查找导航、折叠、界面偏好及项目/Ren'Py/阅读稿导出保持可用。异步 file.text/剪贴板结果只在发起时的权限 epoch 仍有效时提交；同一租约内普通切项目、焦点和目标语义仍属 A1。
+- UI 禁用正文编辑及项目资料/替换/行写操作；App 公共更新/历史入口同时检查实时权限，存储闸门是最终边界。字段文本原生复制、整行复制、查找导航、折叠、界面偏好及项目/Ren'Py/阅读稿导出保持可用。异步 file.text/剪贴板结果同时核对 S3 权限 epoch 与 A1 项目会话/请求；详见下文。
 - 限制：Web Locks 只协调遵守协议的同源存储分区实例。legacy/外部脚本不受锁约束，localStorage 比较与写入也不是原子 CAS；事件和写前核对用于发现/阻断已检测冲突，不能保证任意不遵守协议代码在检查后绝不插写。PWA 安装/真实 BFCache/系统冻结专项仍见 TESTING。
 - [projectValidation.ts](../src/utils/projectValidation.ts) 是恢复/导入及迁移器共同使用的外部格式白名单，`getProjectValidationError` 返回首个错误路径。允许 version 1 或缺版本旧格式；lines 必须为对象数组，speaker/content 必须是字符串。根、行、角色资料、设置和 meta 的未知字段、错误类型、非有限数值及角色键 trim 冲突明确拒绝；不把无法解释的文字转为空串。可修复行 ID 不在外部形状检查中拒绝，Menu 完整性另由结构解析判断。
 - [projectMigration.ts](../src/utils/projectMigration.ts) 自身先校验再生成独立候选：保留首个有效行 ID，预留全部原有效 ID 再修复缺失/错误/重复 ID；生成器碰撞追加后缀，不覆盖后续行。空文档补一条空白行；speaker/角色键及角色排序 trim，content 原样保留，排序去空去重。缺 title/设置/meta/角色资料字段补默认，有限字号/宽度限幅；颜色要求六位 hex，规范外围空白。
 - 兼容现有历史中的 `characters: {名称: 导出ID字符串}` 和对象资料；保留每个已有字符串 ID（含空/空白及与旧默认相同的值），不猜测其来源。补齐当前角色缺失资料，已有未使用资料暂不清理；完整生命周期及可选 ID 消费端分别属 R1/R2。`lookupCharacter` 只读自有属性；补全、显示、编辑、保存快照和导出均使用安全查询，`__proto__`/`constructor` 等可作为普通角色，改名复制字典不触发原型 setter。
 - App 文件导入先读取、校验、迁移候选，再确认并调用统一替换边界；失败仅反馈，不提交候选或重置历史。`readLocalProject` 校验失败保留 raw，附具体字段诊断，S1 阻断后续写入；合法迁移仍以原 raw 作为 S3 比较基线，不因初始化修复自动改写存储。取得锁后的重读也走相同链路。保存快照不强制提交活动 speaker，恢复候选再 trim，完成操作同步仍属 R1。
-- [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目会话 key 重建 Editor/Outline/RightPanel，清理原工具会话；收起草稿仍会卸载丢失。S3 权限变更会使旧异步结果失效，完整项目/目标生命周期见 A1。
+- A1：[asyncProjectScope.ts](../src/utils/asyncProjectScope.ts) 为每个 App 维护同步 session、独立 paste/import 请求序号和操作位置世代，不写入文件或历史。每次 `installProjectState`（新建/重置/导入/重新读取及取得写权）在 React 更新前递增 session，清理历史、剪贴板、焦点及拖选；原会话请求立即失效。App 本次 render 捕获 session，公共 canEdit 和结束编辑/焦点回调拒绝旧会话，防止旧子组件 blur/change 清理或修改新项目；组件仍按会话 key 重挂载。
+- 焦点、范围与内部剪贴板 setter 同步更新 ref/state，异步入口无需等待 effect。粘贴在 await 前固定原选区末行（原文顺序）的 ID、内部剪贴板引用及请求标识；返回后核对权限、session、最新请求、位置世代和目标存在性。主动换位置/进入或继续字段编辑使该粘贴取消并提示，不能重定向或抢新焦点；目标删除不回退文末。有效结果仍经原 commitProjectUpdate 形成一次事务。
+- 同类请求后发优先（即使新请求失败或被取消，也不回退旧请求）；paste/import 分通道，成功安装项目再统一使旧操作失效。导入 file.text 完成后核对身份，沿 D1 解析/迁移候选，再确认替换；读取期间项目引用变化会在确认中提示替换最新内容。旧成功/错误均不发布提示。SavePanel/RecoveryPanel 捕获 File 后同步清空 input，再等待读取，避免旧完成回调清除新选择；不强制活动字段失焦。
+- [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目会话 key 重建 Editor/Outline/RightPanel，清理原工具会话；收起草稿仍会卸载丢失。S3 权限变更与 A1 会话/请求检查共同隔离旧异步结果。
 - [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，当前跳过 `#endmenu`。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。
 - `handleClearLocalProject` 和 props 链没有 UI 入口；初始化失败不再调用删除；遗留 callback 仅调用受闸门保护的 storage.clear，独立清理见 C1。
 - [vite.config.ts](../vite.config.ts) 统一 Pages base/PWA 路径；[deploy-pages.yml](../.github/workflows/deploy-pages.yml) 对 main push 构建部署。根目录生成的 vite.config.js/d.ts、tsbuildinfo、dist 已忽略，不是另一套业务源代码。

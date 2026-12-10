@@ -34,8 +34,8 @@ export function RecoveryPanel({ recovery, statusText, onBackup, onCreate, onRese
         onChange={async event => {
           const input = event.currentTarget
           const file = input.files?.[0]
-          if (file) await onImport(file)
           input.value = ""
+          if (file) await onImport(file)
         }} />
       <p role="status" aria-live="polite">{statusText}</p>
     </section>

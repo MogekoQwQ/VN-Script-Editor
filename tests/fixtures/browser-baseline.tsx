@@ -68,6 +68,7 @@ function report() {
     environment: { userAgent: navigator.userAgent, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio },
     mountedRows: rows.length,
     editorControls: document.querySelectorAll(".line-editor input,.line-editor textarea").length,
+    pendingOperations: { files: pendingFiles.map(item => item.name), paste: pendingClipboard.map(item => item.label) },
     commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, writes, lifecycle, inputs,
     focus: document.activeElement?.getAttribute("aria-label"),
     storage: (() => {
@@ -131,10 +132,10 @@ button("测试读取失败", () => seed('{读取不可用原文}', "read"))
 button("测试替换写入失败", () => seed('{写入失败原文}', "write"))
 button("测试备份失败", () => seed('{备份失败原文}', "backup"))
 button("测试无保存数据", () => seed(null))
-function chooseFile(raw: string) {
+function chooseFile(raw: string, filename = "isolated.vns") {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
   const data = new DataTransfer()
-  data.items.add(new File([raw], "isolated.vns", { type: "application/json" }))
+  data.items.add(new File([raw], filename, { type: "application/json" }))
   input.files = data.files
   input.dispatchEvent(new Event("change", { bubbles: true }))
 }
@@ -160,33 +161,55 @@ button("D1 恢复错误正文", () => seed(JSON.stringify({ lines: [{ id: "bad",
 button("D1 恢复未知字段", () => seed(JSON.stringify({ ...d1Candidate, translations: ["不得丢弃"] })))
 button("D1 恢复迁移候选", () => seed(JSON.stringify(d1Candidate)))
 
-let finishFile: (() => void) | null = null
+const pendingFiles: { name: string; resolve: (raw: string) => void; reject: (reason: Error) => void }[] = []
 const nativeFileText = File.prototype.text
 File.prototype.text = function() {
-  if (this.name !== "delayed.vns") return nativeFileText.call(this)
-  return new Promise(resolve => { finishFile = () => resolve(JSON.stringify({ ...createRepresentativeLongProject(), title: "不得导入的旧请求" })) })
+  if (!this.name.startsWith("delayed")) return nativeFileText.call(this)
+  return new Promise((resolve, reject) => pendingFiles.push({ name: this.name, resolve, reject }))
 }
-button("开始延迟导入", () => {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
-  const data = new DataTransfer()
-  data.items.add(new File([""], "delayed.vns", { type: "application/json" }))
-  input.files = data.files
-  input.dispatchEvent(new Event("change", { bubbles: true }))
-})
-button("完成延迟导入", () => { finishFile?.(); finishFile = null })
-let delayClipboard = false
-let finishClipboard: (() => void) | null = null
+button("开始延迟导入", () => chooseFile("", "delayed.vns"))
+function finishFile(name: string, raw: string, fail = false) {
+  const index = pendingFiles.findIndex(item => item.name === name)
+  if (index < 0) return
+  const [item] = pendingFiles.splice(index, 1)
+  if (fail) item.reject(Error("isolated read failure"))
+  else item.resolve(raw)
+}
+button("完成延迟导入", () => finishFile("delayed.vns", JSON.stringify({ ...createRepresentativeLongProject(), title: "不得导入的旧请求" })), true)
+let clipboardLabel: string | null = null
+const pendingClipboard: { label: string; resolve: (text: string) => void }[] = []
 if (navigator.clipboard) {
   const nativeReadText = navigator.clipboard.readText.bind(navigator.clipboard)
-  navigator.clipboard.readText = () => delayClipboard
-    ? new Promise(resolve => { finishClipboard = () => resolve("不得插入的旧粘贴结果") })
+  navigator.clipboard.readText = () => clipboardLabel !== null
+    ? new Promise(resolve => pendingClipboard.push({ label: clipboardLabel!, resolve }))
     : nativeReadText()
 }
-button("开始延迟粘贴", () => {
-  delayClipboard = true
+function beginPaste(label: string) {
+  clipboardLabel = label
   Array.from(document.querySelectorAll<HTMLButtonElement>(".batch-toolbar button")).find(el => el.textContent === "粘贴")?.click()
-}, true)
-button("完成延迟粘贴", () => { finishClipboard?.(); finishClipboard = null; delayClipboard = false }, true)
+  clipboardLabel = null
+  report()
+}
+function finishPaste(label: string, text: string) {
+  const index = pendingClipboard.findIndex(item => item.label === label)
+  if (index >= 0) pendingClipboard.splice(index, 1)[0].resolve(text)
+  report()
+}
+button("开始延迟粘贴", () => beginPaste("old"), true)
+button("完成延迟粘贴", () => finishPaste("old", "不得插入的旧粘贴结果"), true)
+const a1Project = (title = "A1 三行项目") => ({
+  version: 1, title, characters: {},
+  lines: ["A", "B", "C"].map((content, index) => ({ id: `a1_${index}`, speaker: "", content })),
+  settings: { exportHeadings: true, indent: "", readingWrapChars: 32, editorFontSize: 16 }
+})
+button("A1 载入三行项目", () => seed(JSON.stringify(a1Project())))
+for (const label of ["A", "B"]) {
+  button(`A1 开始导入 ${label}`, () => chooseFile("", `delayed-${label}.vns`), true)
+  button(`A1 完成导入 ${label}`, () => finishFile(`delayed-${label}.vns`, JSON.stringify(a1Project(`A1 导入 ${label}`))), true)
+  button(`A1 拒绝导入 ${label}`, () => finishFile(`delayed-${label}.vns`, "", true), true)
+  button(`A1 开始粘贴 ${label}`, () => beginPaste(label), true)
+  button(`A1 完成粘贴 ${label}`, () => finishPaste(label, `A1 粘贴 ${label}`), true)
+}
 controls.append(output)
 document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return
