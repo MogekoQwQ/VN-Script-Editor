@@ -1093,8 +1093,10 @@ export default function App() {
       ;(document.activeElement as HTMLElement | null)?.blur()
       setIsTextEditing(false)
       setFocusRequest(null)
-      requestScroll(focusId, false)
     }
+    // A same-ID row can shrink out of view too. History reveals only as needed,
+    // through the visible ancestor when collapsed, never by typewriter centering.
+    requestScroll(focusId, false)
   }
 
   const performUndo = () => {

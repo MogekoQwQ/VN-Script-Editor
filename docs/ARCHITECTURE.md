@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。更新至 2026-12-11：阶段 1～4 及 L1/F1 已落地；具体差距和待验证事项见 [ROADMAP](./ROADMAP.md)。需求见 [SPEC](./SPEC.md)，测试方法/证据见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。更新至 2026-12-11：阶段 1～5 及 G1 已落地；具体差距和待验证事项见 [ROADMAP](./ROADMAP.md)。需求见 [SPEC](./SPEC.md)，测试方法/证据见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -32,7 +32,7 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。speaker 展示单行省略/title 与 input 同高；正文两态边框/最小高度一致，仅尾随换行补占位。L1 矩阵已验证，范围/限制见 TESTING。
 - [useScrollbarDrag.ts](../src/hooks/useScrollbarDrag.ts) 在原生滚动条拖动时冻结表面高度、暂停程序补偿，释放按行 ID/偏移恢复并保持贴底；不是关闭真实测高。
 - 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 仍在范围/顺序变化时构造集合，使用共享索引解析端点；普通输入不重建。App 焦点合法性复用共享 Map，避免每次构造全文 Set；G2 仍负责后续范围端点模型。
-- `typewriterMode` 仍以 activeLineId/visibleIndexes 为居中条件，但 F1 已让后者在普通输入时稳定。H1 历史定位不展开，主动 reveal 可展开；输入增长和用户手滚暂停仍由后续 G1 协调。
+- [useWritingScroll.ts](../src/hooks/useWritingScroll.ts) 管理暂停/拖选及单帧文末最小可见检查；只在主动编辑/模式开启时进行打字机定位，不观察普通 active/索引更新居中。任意光标位置由 Chromium 原生跟随；文末按实际字段行盒补可见余量，不建立文字镜像。手动滚动取消虚拟器请求及 F1 布局校正，输入恢复跟随；超高行点击不居中到远离光标的位置。导航用 center，历史用 auto 并定位可见祖先，同 ID 历史恢复也可请求最小定位。
 - [lineOperations.ts](../src/utils/lineOperations.ts) 解析完整范围、复制插入时生成新 ID；[clipboard.ts](../src/utils/clipboard.ts) 提供结构行/系统纯文本校验与原生读写。App 在读取前捕获粘贴目标，并按 A1 检查会话/请求及目标有效性；没有边缘自动滚动。
 
 ## 4. 结构、角色、查找与面板

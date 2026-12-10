@@ -1,3 +1,4 @@
+import { useWritingScroll } from "../hooks/useWritingScroll"
 import type { DocumentOrder } from "../utils/documentIndex"
 import { visibleHistoryTarget } from "../utils/history"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
@@ -246,6 +247,13 @@ export function Editor(props: EditorProps) {
       pendingMeasurements.current.delete(id)
     }
   }, [lines, order, visibleIndexes, contentWidth, editorFontSize, readingWrapChars, heightCache, virtualizer])
+  const writingScroll = useWritingScroll({ scroll: scrollElementRef, virtualizer, indexes: visibleIndexes, typewriter: typewriterMode, cancelLayoutRestore })
+  const pauseForUserScroll = () => {
+    writingScroll.pause()
+    // A user action also cancels requests not yet completed by virtual mounting.
+    completedScrollRequest.current = scrollRequest?.requestKey ?? null
+    completedFocusRequest.current = focusRequest?.requestKey ?? null
+  }
   const requestEdit = (lineId: string, field: FocusField, offset: number) => {
     if (props.readOnly) return
     pendingCaret.current = offset
@@ -259,6 +267,7 @@ export function Editor(props: EditorProps) {
     pendingCaret.current = null
     input.focus({ preventScroll: true })
     input.setSelectionRange(offset, offset)
+    writingScroll.activate(editingTarget.lineId, input, true)
   }, [editingTarget, virtualRows])
   const reveal = (lineId: string) => {
     const index = order.indexById.get(lineId) ?? -1
@@ -288,10 +297,10 @@ export function Editor(props: EditorProps) {
   const speakerOptions = useMemo(() => buildCharacterSuggestions(activeSpeakers, characters, ""), [speakerOptionsKey])
 
   useEffect(() => {
-    if (!typewriterMode || !activeLineId) return
-    const index = visibleIndexes.get(activeLineId)
-    if (index !== undefined) virtualizer.scrollToIndex(index, { align: "center" })
-  }, [activeLineId, typewriterMode, visibleIndexes])
+    if (!typewriterMode || !activeLineId || isRangeDragging) return
+    const input = document.activeElement instanceof HTMLElement && scrollElementRef.current?.contains(document.activeElement) ? document.activeElement as HTMLElement : undefined
+    writingScroll.activate(activeLineId, input)
+  }, [typewriterMode])
 
   useLayoutEffect(() => {
     if (!scrollRequest || completedScrollRequest.current === scrollRequest.requestKey) return
@@ -301,7 +310,7 @@ export function Editor(props: EditorProps) {
     const index = target ? visibleIndexes.get(target) : undefined
     if (index === undefined) return
     completedScrollRequest.current = scrollRequest.requestKey
-    virtualizer.scrollToIndex(index, { align: "center" })
+    writingScroll.navigate(index, scrollRequest.reveal === false)
   }, [scrollRequest, hidden, visibleIndexes, virtualRows])
 
   useLayoutEffect(() => {
@@ -316,9 +325,9 @@ export function Editor(props: EditorProps) {
     const input = focusRequest.field === "speaker" ? speakerInputRefs.current[focusRequest.lineId] : contentInputRefs.current[focusRequest.lineId]
     if (!input) return
     completedFocusRequest.current = focusRequest.requestKey
-    virtualizer.scrollToIndex(index, { align: "auto" })
     input.focus({ preventScroll: true })
     input.setSelectionRange(input.value.length, input.value.length)
+    writingScroll.activate(focusRequest.lineId, input)
   }, [focusRequest, hidden, visibleIndexes, editingTarget, virtualRows])
 
   useEffect(() => {
@@ -331,7 +340,7 @@ export function Editor(props: EditorProps) {
       lastDraggedLineIdRef.current = lineId
       onExtendRangeSelection(lineId)
     }
-    const endDrag = () => { setIsRangeDragging(false); props.onRangeDragChange(false) }
+    const endDrag = () => { writingScroll.selection(false); setIsRangeDragging(false); props.onRangeDragChange(false) }
     window.addEventListener("pointermove", handleMove, { passive: false })
     window.addEventListener("pointerup", endDrag, { once: true })
     window.addEventListener("pointercancel", endDrag, { once: true })
@@ -352,6 +361,9 @@ export function Editor(props: EditorProps) {
     setEditingTarget(null)
     onBeginRangeSelection(lineId, event.shiftKey)
     lastDraggedLineIdRef.current = lineId
+    writingScroll.selection(true)
+    completedScrollRequest.current = scrollRequest?.requestKey ?? null
+    completedFocusRequest.current = focusRequest?.requestKey ?? null
     setIsRangeDragging(true)
     props.onRangeDragChange(true)
   }
@@ -366,7 +378,11 @@ export function Editor(props: EditorProps) {
       <div className="panel-header"><h2>{"\u811a\u672c\u7f16\u8f91\u533a"}</h2></div>
       <BatchToolbar readOnly={props.readOnly} hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
-      <div className="editor-scroll-area" ref={scrollElementRef} onKeyDownCapture={() => { if (restoringLayout.current) { cancelLayoutRestore(); virtualizer.cancelScroll() } }} onWheel={() => { cancelLayoutRestore(); virtualizer.cancelScroll() }} onTouchStart={() => { cancelLayoutRestore(); virtualizer.cancelScroll() }} onPointerDownCapture={() => { cancelLayoutRestore(); virtualizer.cancelScroll() }}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
+      <div className="editor-scroll-area" ref={scrollElementRef} onInputCapture={writingScroll.input}
+        onKeyUpCapture={event => { if ((event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) writingScroll.input() }}
+        onKeyDownCapture={event => { if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) && ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(event.key)) pauseForUserScroll(); else if (restoringLayout.current) writingScroll.interrupt() }}
+        onWheel={pauseForUserScroll} onTouchStart={pauseForUserScroll}
+        onPointerDownCapture={event => { if (event.target === event.currentTarget || event.button === 1) pauseForUserScroll(); else { writingScroll.interrupt(); completedFocusRequest.current = focusRequest?.requestKey ?? null; completedScrollRequest.current = scrollRequest?.requestKey ?? null } }}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
         <div className={`virtual-script-surface${isScrollbarDragging ? " is-scrollbar-dragging" : ""}`} style={{ height: surfaceHeight }}>
         {virtualRows.map((virtualRow) => {
           const line = lines[order.indexById.get(visibleIds[virtualRow.index])!]
@@ -379,7 +395,7 @@ export function Editor(props: EditorProps) {
             readingWrapChars={readingWrapChars} editorFontSize={editorFontSize}
             onSpeakerChange={onSpeakerChange} onSpeakerCommit={onSpeakerCommit} onContentChange={onContentChange}
             onBeginTextEdit={onBeginTextEdit} onEndTextEdit={handleEndTextEdit} onTextEditFocus={onTextEditFocus}
-            onBlankLineClick={(lineId) => { setEditingTarget(null); onBlankLineClick(lineId) }} onGutterPointerDown={handleGutterPointerDown}
+            onBlankLineClick={(lineId) => { setEditingTarget(null); onBlankLineClick(lineId); writingScroll.activate(lineId, undefined, true) }} onGutterPointerDown={handleGutterPointerDown}
             isActive={activeLineId === line.id} searchMatches={matchesByLine.get(line.id) ?? NO_SEARCH_MATCHES}
             isDimmed={typewriterMode && activeLineId !== null && activeLineId !== line.id}
             isRangeSelected={lineIdsInRange.has(line.id)}
