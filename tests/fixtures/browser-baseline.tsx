@@ -217,6 +217,11 @@ const r1Project = {
 }
 button("R1 载入角色样本", () => seed(JSON.stringify(r1Project)))
 button("R1 导入角色样本", () => chooseFile(JSON.stringify(r1Project)))
+button("H1 载入折叠样本", () => seed(JSON.stringify({
+  ...r1Project, title: "H1 历史验收",
+  lines: [{ id: "hist_h", speaker: "#1", content: "历史章节" },
+    { id: "hist_a", speaker: "兰", content: "原文 A" }, { id: "hist_b", speaker: "兰恩", content: "原文 B" }]
+})))
 controls.append(output)
 document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return

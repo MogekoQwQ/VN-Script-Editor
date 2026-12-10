@@ -21,7 +21,7 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 独立行操作/替换 → commitProjectUpdate → finalize → commitProject
 ```
 
-当前 `beginProjectEdit/createHistorySnapshot` 深拷贝整个项目；`areProjectsEqual` 全文 JSON 比较；历史上限 100，`restoreHistoryProject` 仍恢复旧项目的正文及非角色设置，但角色资料和角色排序已由 R1 用当前值同步，不读取历史角色资料。[src/utils/history.ts](../src/utils/history.ts) 负责复制、比较、路由和附近焦点选择；焦点提示通过 WeakMap 关联快照。当前字号、宽度、颜色、ID、导出设置等操作仍可能建立历史/清 redo，非角色设置可能被连带恢复；历史范围收窄仍属 H1/H2，R1 的角色恢复隔离不代表其已完成。
+H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数据、设置和角色表。`captureHistoryFrame` 当前深拷贝 lines，`hasHistoryChanges` 当前 JSON 比较 lines；上限 100。字段完成及批量事务仅实际正文变化时入栈/清 redo；项目名、阅读/导出设置及角色资料直接更新项目并正常保存，不进入正文历史。`restoreHistoryFrame` 把历史 lines 与当前项目组合，再同步角色资料。`visibleHistoryTarget` 为折叠内历史焦点选择可见上下文；Editor 不因 activeLineId 变化自动展开，主动 scroll/focus 请求仍按需展开。快照共享由 H2 继续处理。
 
 ## 3. 编辑、布局、选择与滚动
 

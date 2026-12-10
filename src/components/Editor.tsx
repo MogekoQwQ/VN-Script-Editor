@@ -1,3 +1,4 @@
+import { visibleHistoryTarget } from "../utils/history"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual"
 import { useScrollbarDrag } from "../hooks/useScrollbarDrag"
@@ -16,7 +17,7 @@ const NO_SEARCH_MATCHES: SearchMatch[] = []
 
 export type FocusField = "speaker" | "content"
 export type FocusRequest = { lineId: string; field: FocusField; requestKey: string }
-export type ScrollRequest = { lineId: string; requestKey: string }
+export type ScrollRequest = { lineId: string; requestKey: string; reveal?: boolean }
 
 type EditorProps = {
   readOnly?: boolean
@@ -219,15 +220,12 @@ export function Editor(props: EditorProps) {
     if (index !== undefined) virtualizer.scrollToIndex(index, { align: "center" })
   }, [activeLineId, typewriterMode, visibleIndexes])
 
-  useEffect(() => {
-    if (activeLineId) reveal(activeLineId)
-  }, [activeLineId])
-
   useLayoutEffect(() => {
     if (!scrollRequest || completedScrollRequest.current === scrollRequest.requestKey) return
     if (!virtualRows.length || !scrollElementRef.current?.clientHeight) return
-    if (hidden.has(scrollRequest.lineId)) { reveal(scrollRequest.lineId); return }
-    const index = visibleIndexes.get(scrollRequest.lineId)
+    if (hidden.has(scrollRequest.lineId) && scrollRequest.reveal !== false) { reveal(scrollRequest.lineId); return }
+    const target = scrollRequest.reveal === false ? visibleHistoryTarget(lines, hidden, scrollRequest.lineId) : scrollRequest.lineId
+    const index = target ? visibleIndexes.get(target) : undefined
     if (index === undefined) return
     completedScrollRequest.current = scrollRequest.requestKey
     virtualizer.scrollToIndex(index, { align: "center" })

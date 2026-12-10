@@ -11,11 +11,11 @@ import { createProjectSaveSnapshot, stampProjectMeta } from "./utils/projectSave
 import { downloadRecoveryBackup } from "./utils/recoveryBackup"
 import { RightPanel } from "./components/RightPanel"
 import type { PlainTextInsertPayload } from "./components/PlainTextInsertPanel"
-import { synchronizeProjectCharacters, renameProjectCharacter, synchronizeRestoredCharacters } from "./utils/characterSync"
+import { synchronizeProjectCharacters, renameProjectCharacter } from "./utils/characterSync"
 import { commitLineSpeaker } from "./utils/speakerCommit"
 import { defaultProject } from "./data/defaultProject"
 import type { CharacterProfile, ScriptLine, VNProject } from "./types"
-import { areProjectsEqual, cloneProject, getProjectHistoryAction, pushHistorySnapshot, resolveHistoryFocus } from "./utils/history"
+import { captureHistoryFrame, hasHistoryChanges, restoreHistoryFrame, type HistoryFrame, getProjectHistoryAction, pushHistorySnapshot, resolveHistoryFocus } from "./utils/history"
 import { createLineId } from "./utils/ids"
 import { createAsyncProjectScope } from "./utils/asyncProjectScope"
 import {
@@ -212,8 +212,8 @@ export default function App() {
   })
   const [initialUiState] = useState(loadEditorUiState)
   const [project, setProject] = useState<VNProject>(initialProjectState.project)
-  const [undoStack, setUndoStack] = useState<VNProject[]>([])
-  const [redoStack, setRedoStack] = useState<VNProject[]>([])
+  const [undoStack, setUndoStack] = useState<HistoryFrame[]>([])
+  const [redoStack, setRedoStack] = useState<HistoryFrame[]>([])
   const initialLineId = resolveCachedFocus(initialProjectState.project.lines, initialUiState.activeLineId)
   const [activeLineId, setActiveLineIdState] = useState<string | null>(initialLineId)
   const [lastFocusedLineId, setLastFocusedLineIdState] = useState<string | null>(initialLineId)
@@ -275,9 +275,8 @@ export default function App() {
     lineClipboardRef.current = value
     setLineClipboardState(value)
   }
-  const pendingEditSnapshotRef = useRef<VNProject | null>(null)
+  const pendingEditSnapshotRef = useRef<HistoryFrame | null>(null)
   // Focus belongs to history UI state, never to the saved project file.
-  const historyFocusRef = useRef(new WeakMap<VNProject, LineRangeSelection>())
   const previousFocusProjectRef = useRef(project)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -376,12 +375,12 @@ export default function App() {
     setProject(nextProject)
   }
 
-  const setUndoHistory = (nextUndoStack: VNProject[]) => {
+  const setUndoHistory = (nextUndoStack: HistoryFrame[]) => {
     undoStackRef.current = nextUndoStack
     setUndoStack(nextUndoStack)
   }
 
-  const setRedoHistory = (nextRedoStack: VNProject[]) => {
+  const setRedoHistory = (nextRedoStack: HistoryFrame[]) => {
     redoStackRef.current = nextRedoStack
     setRedoStack(nextRedoStack)
   }
@@ -407,7 +406,7 @@ export default function App() {
     const completed = synchronizeProjectCharacters(projectRef.current)
     if (completed !== projectRef.current) setProjectDirect(completed)
 
-    if (areProjectsEqual(beforeEditSnapshot, projectRef.current)) {
+    if (!hasHistoryChanges(beforeEditSnapshot, projectRef.current)) {
       return
     }
 
@@ -415,18 +414,16 @@ export default function App() {
     setRedoHistory([])
   }
 
-  const commitProject = (nextProject: VNProject, previousSnapshot?: VNProject) => {
+  const commitProject = (nextProject: VNProject, previousSnapshot?: HistoryFrame) => {
     if (!canEdit()) return
     const beforeChange = previousSnapshot ?? createHistorySnapshot()
     nextProject = synchronizeProjectCharacters(nextProject)
 
-    if (areProjectsEqual(beforeChange, nextProject)) {
-      return
+    if (hasHistoryChanges(beforeChange, nextProject)) {
+      setUndoHistory(pushHistorySnapshot(undoStackRef.current, beforeChange))
+      setRedoHistory([])
     }
-
-    setUndoHistory(pushHistorySnapshot(undoStackRef.current, beforeChange))
-    setRedoHistory([])
-    setProjectDirect(nextProject)
+    if (nextProject !== projectRef.current) setProjectDirect(nextProject)
   }
 
   const updateProjectLive = (updater: (currentProject: VNProject) => VNProject) => {
@@ -460,10 +457,11 @@ export default function App() {
     })
   }
 
-  const requestScroll = (lineId: string) => {
+  const requestScroll = (lineId: string, reveal = true) => {
     if (!isCurrentSession()) return
     setScrollRequest({
       lineId,
+      reveal,
       requestKey: createLineId()
     })
   }
@@ -784,7 +782,7 @@ export default function App() {
   const handleUpdateCharacter = (
     displayName: string,
     patch: Partial<CharacterProfile>,
-    mode: "live" | "commit" = "live"
+    _mode: "live" | "commit" = "live"
   ) => {
     const applyCharacterPatch = (currentProject: VNProject) => {
       const currentProfile = lookupCharacter(currentProject.characters, displayName)
@@ -802,11 +800,6 @@ export default function App() {
       }
     }
 
-    if (mode === "commit") {
-      commitProjectUpdate(applyCharacterPatch)
-      return
-    }
-
     updateProjectLive(applyCharacterPatch)
   }
 
@@ -821,7 +814,7 @@ export default function App() {
   }
 
   const handleReadingWrapCharsChange = (value: number) => {
-    commitProjectUpdate((currentProject) => ({
+    updateProjectLive((currentProject) => ({
       ...currentProject,
       settings: {
         ...currentProject.settings,
@@ -831,7 +824,7 @@ export default function App() {
   }
 
   const handleEditorFontSizeChange = (value: number) => {
-    commitProjectUpdate((currentProject) => ({
+    updateProjectLive((currentProject) => ({
       ...currentProject,
       settings: {
         ...currentProject.settings,
@@ -841,7 +834,7 @@ export default function App() {
   }
 
   const handleExportHeadingsChange = (enabled: boolean) => {
-    commitProjectUpdate((currentProject) => ({
+    updateProjectLive((currentProject) => ({
       ...currentProject,
       settings: {
         ...currentProject.settings,
@@ -1121,20 +1114,18 @@ export default function App() {
   }
 
   function createHistorySnapshot() {
-    const snapshot = cloneProject(projectRef.current)
     const editingLineId = document.activeElement?.matches(".line-speaker-input, .line-content-textarea")
       ? document.activeElement.closest<HTMLElement>("[data-script-line-id]")?.dataset.scriptLineId
       : null
     const range = editingLineId ? { anchorLineId: editingLineId, focusLineId: editingLineId } : lineRangeSelectionRef.current
-    if (range) historyFocusRef.current.set(snapshot, { ...range })
-    return snapshot
+    return captureHistoryFrame(projectRef.current, range)
   }
 
-  const restoreHistoryProject = (snapshot: VNProject) => {
-    const savedRange = historyFocusRef.current.get(snapshot)
+  const restoreHistoryProject = (snapshot: HistoryFrame) => {
+    const savedRange = snapshot.focus
     const currentId = activeLineIdRef.current
     const range = resolveHistoryFocus(snapshot, projectRef.current, currentId, savedRange)
-    setProjectDirect(synchronizeRestoredCharacters(snapshot, projectRef.current))
+    setProjectDirect(restoreHistoryFrame(projectRef.current, snapshot))
     if (!range) return
     const focusId = range.focusLineId
     setActiveLineId(focusId)
@@ -1144,7 +1135,7 @@ export default function App() {
       ;(document.activeElement as HTMLElement | null)?.blur()
       setIsTextEditing(false)
       setFocusRequest(null)
-      requestScroll(focusId)
+      requestScroll(focusId, false)
     }
   }
 
@@ -1385,8 +1376,8 @@ export default function App() {
         onRenameCharacter={handleRenameCharacter}
         onUpdateCharacter={handleUpdateCharacter}
         onReorderCharacters={handleReorderCharacters}
-        onBeginCharacterEdit={beginProjectEdit}
-        onEndCharacterEdit={finalizePendingEdit}
+        onBeginCharacterEdit={() => {}}
+        onEndCharacterEdit={() => {}}
         onExportProjectFile={handleExportProjectFile}
         onImportProjectFile={handleImportProjectFile}
         onInsertPlainText={handleInsertPlainText}

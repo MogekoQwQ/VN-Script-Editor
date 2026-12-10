@@ -1,5 +1,20 @@
-import type { VNProject } from "../types"
+import type { ScriptLine, VNProject } from "../types"
 import type { LineRangeSelection } from "./lineOperations"
+import { synchronizeProjectCharacters } from "./characterSync"
+
+export type HistoryFrame = { lines: ScriptLine[]; focus?: LineRangeSelection }
+
+export function captureHistoryFrame(project: Pick<VNProject, "lines">, focus?: LineRangeSelection | null): HistoryFrame {
+  return { lines: JSON.parse(JSON.stringify(project.lines)), focus: focus ? { ...focus } : undefined }
+}
+
+export function hasHistoryChanges(before: HistoryFrame, project: Pick<VNProject, "lines">): boolean {
+  return JSON.stringify(before.lines) !== JSON.stringify(project.lines)
+}
+
+export function restoreHistoryFrame(current: VNProject, frame: HistoryFrame): VNProject {
+  return synchronizeProjectCharacters({ ...current, lines: frame.lines })
+}
 
 export const MAX_HISTORY = 100
 
@@ -15,8 +30,8 @@ export function getProjectHistoryAction(
 }
 
 export function resolveHistoryFocus(
-  restored: VNProject,
-  previous: VNProject,
+  restored: Pick<VNProject, "lines">,
+  previous: Pick<VNProject, "lines">,
   currentId: string | null,
   savedRange?: LineRangeSelection
 ): LineRangeSelection | null {
@@ -39,7 +54,7 @@ export function areProjectsEqual(left: VNProject, right: VNProject) {
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
-export function pushHistorySnapshot(history: VNProject[], snapshot: VNProject) {
+export function pushHistorySnapshot<T>(history: T[], snapshot: T) {
   const nextHistory = [...history, snapshot]
 
   if (nextHistory.length <= MAX_HISTORY) {
@@ -47,4 +62,13 @@ export function pushHistorySnapshot(history: VNProject[], snapshot: VNProject) {
   }
 
   return nextHistory.slice(nextHistory.length - MAX_HISTORY)
+}
+
+// History may point inside a collapsed block. Scroll to visible context without
+// expanding the block or changing the logical selection restored by history.
+export function visibleHistoryTarget(lines: ScriptLine[], hidden: Set<string>, lineId: string): string | undefined {
+  const index = lines.findIndex(line => line.id === lineId)
+  if (index < 0) return undefined
+  for (let i = index; i >= 0; i--) if (!hidden.has(lines[i].id)) return lines[i].id
+  return lines.find(line => !hidden.has(line.id))?.id
 }

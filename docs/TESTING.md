@@ -352,3 +352,5 @@ V1 补充观测（同日，56e208f + S1 工作树，编辑器未改）：隐藏�
 ### 阶段 3 后续验证（2026-12-10）
 
 R2 基准 ee438bc + R2 工作树；Windows x64、内置 Chromium 158、1280×720/DPR1，127.0.0.1:5197 隔离数据。`npm run test -- characterExportId characterSync projectMigration projectSaveSnapshot plainText menu` 八文件通过；应用 noEmit 类型通过。新增默认 ID/字符串转义/旧非空值/改名及静态占位断言；R1 默认创建的测试预期按已确认 R2 规则改为空，不删除原生命周期断言。实际浏览器清空兰/lan 后 value 为空、placeholder 为“兰”的引号串；主动改名后 value 仍为空、placeholder 跟随新名。未重跑无关专项或生产构建。
+
+H1 基准 f0ba44d + H1 工作树：全部 32 个逻辑文件及应用类型检查通过，新增 historyScope 验证正文投影、当前设置/资料保留、角色恢复和折叠上下文。Chromium 三行标题样本：正文 A→AX，改项目名/ID/字号18后 undo 回 A 且设置保留；改宽度33后 redo 回 AX；删除 A、折叠章节、undo 后仅标题挂载且 aria-expanded=false。原生字段路由/组合输入防护继续由既有逻辑测试覆盖，真实系统 IME 未验。未将此专项检查描述为所有功能的人工完整回归。
