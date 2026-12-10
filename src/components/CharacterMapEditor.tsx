@@ -10,7 +10,7 @@ type CharacterMapEditorProps = {
   statistics: ReadonlyMap<string, CharacterStats>
   activeSpeakers: string[]
   characters: CharacterMap
-  onRenameCharacter: (currentName: string, nextName: string) => boolean
+  onRenameCharacter: (currentName: string, nextName: string) => string | null
   onUpdateCharacter: (
     displayName: string,
     patch: Partial<CharacterProfile>,
@@ -27,7 +27,7 @@ type CharacterRowProps = {
   profile: CharacterProfile
   isDragging: boolean
   isDragOver: boolean
-  onRenameCharacter: (currentName: string, nextName: string) => boolean
+  onRenameCharacter: (currentName: string, nextName: string) => string | null
   onUpdateCharacter: (
     displayName: string,
     patch: Partial<CharacterProfile>,
@@ -84,12 +84,14 @@ function CharacterRow({
   onDragEnd
 }: CharacterRowProps) {
   const [nameDraft, setNameDraft] = useState(displayName)
+  const [renameError, setRenameError] = useState<string | null>(null)
 
   useEffect(() => {
     setNameDraft(displayName)
   }, [displayName])
 
   const commitRename = () => {
+    setRenameError(null)
     const nextName = nameDraft.trim()
 
     if (!nextName || nextName === displayName) {
@@ -98,9 +100,10 @@ function CharacterRow({
       return
     }
 
-    const didRename = onRenameCharacter(displayName, nextName)
+    const error = onRenameCharacter(displayName, nextName)
+    setRenameError(error)
 
-    if (!didRename) {
+    if (error) {
       setNameDraft(displayName)
     }
 
@@ -118,12 +121,12 @@ function CharacterRow({
         value={nameDraft}
         aria-label={`${displayName} ${LABELS.name}`}
         onFocus={onBeginEdit}
-        onChange={(event) => setNameDraft(event.target.value)}
+        onChange={(event) => { setNameDraft(event.target.value); setRenameError(null) }}
         onBlur={commitRename}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return
           if (event.key === "Enter") {
             event.preventDefault()
-            commitRename()
             event.currentTarget.blur()
           }
         }}
@@ -159,6 +162,7 @@ function CharacterRow({
         <span className="character-stat-item"><span className="character-stat-number">{statistics.lines}</span>行</span>{" "}
         <span className="character-stat-item"><span className="character-stat-number">{statistics.chars}</span>字</span>
       </span> : null}
+      {renameError && <p className="character-rename-error" role="alert">{renameError}</p>}
     </div>
   )
 }

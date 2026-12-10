@@ -1,6 +1,7 @@
 import { APP_NAME, APP_VERSION } from "../constants/app"
 import { DEFAULT_CHARACTER_COLOR } from "./colors"
-import { createDefaultCharacterProfile, getActiveSpeakers, lookupCharacter } from "./characters"
+import { createDefaultCharacterProfile } from "./characters"
+import { synchronizeProjectCharacters } from "./characterSync"
 import { createLineId } from "./ids"
 import { getProjectValidationError } from "./projectValidation"
 import type {
@@ -121,13 +122,8 @@ export function migrateProject(value: unknown): VNProject {
   if (error) throw new Error(error)
   const project = value as LegacyProject
   const lines = normalizeLines(project.lines!)
-  const existing = normalizeCharacterMap(project.characters)
-  const characters = {
-    ...existing,
-    ...Object.fromEntries(getActiveSpeakers(lines).filter(name => !lookupCharacter(existing, name))
-      .map(name => [name, createDefaultCharacterProfile(name)]))
-  }
-  return {
+  const characters = normalizeCharacterMap(project.characters)
+  return synchronizeProjectCharacters({
     version: 1,
     title: typeof project?.title === "string" ? project.title : "",
     characters,
@@ -145,5 +141,5 @@ export function migrateProject(value: unknown): VNProject {
       characterOrder: normalizeCharacterOrder(project.settings?.characterOrder)
     },
     meta: normalizeProjectMeta(project.meta)
-  }
+  })
 }

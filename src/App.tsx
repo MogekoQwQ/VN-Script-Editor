@@ -11,9 +11,10 @@ import { createProjectSaveSnapshot, stampProjectMeta } from "./utils/projectSave
 import { downloadRecoveryBackup } from "./utils/recoveryBackup"
 import { RightPanel } from "./components/RightPanel"
 import type { PlainTextInsertPayload } from "./components/PlainTextInsertPanel"
+import { synchronizeProjectCharacters, renameProjectCharacter, synchronizeRestoredCharacters } from "./utils/characterSync"
 import { commitLineSpeaker } from "./utils/speakerCommit"
 import { defaultProject } from "./data/defaultProject"
-import type { CharacterMap, CharacterProfile, ScriptLine, VNProject } from "./types"
+import type { CharacterProfile, ScriptLine, VNProject } from "./types"
 import { areProjectsEqual, cloneProject, getProjectHistoryAction, pushHistorySnapshot, resolveHistoryFocus } from "./utils/history"
 import { createLineId } from "./utils/ids"
 import { createAsyncProjectScope } from "./utils/asyncProjectScope"
@@ -41,14 +42,9 @@ import { getProjectValidationError } from "./utils/projectValidation"
 import { buildTimestampedFilename } from "./utils/filenames"
 import { findMatches, type SearchMatch, type SearchScope } from "./utils/search"
 import {
-  createDefaultCharacterProfile,
   lookupCharacter,
-  ensureCharacterProfile,
-  getActiveSpeakers,
-  renameCharacterOrderEntry,
   resolveCharacterDisplayOrder
 } from "./utils/characters"
-import { isRoleSpeaker } from "./utils/lineTypes"
 import { parseScriptStructure } from "./utils/scriptStructure"
 import { getStatisticsRange, ProjectStatsIndex } from "./utils/stats"
 import { loadEditorUiState, resolveCachedFocus, saveEditorUiState } from "./utils/editorUiStorage"
@@ -285,7 +281,7 @@ export default function App() {
   const previousFocusProjectRef = useRef(project)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
-  const activeSpeakers = useMemo(() => getActiveSpeakers(project.lines), [project.lines])
+  const activeSpeakers = useMemo(() => Object.keys(project.characters), [project.characters])
   const scriptStructure = useMemo(() => parseScriptStructure(project.lines), [project.lines])
   const [statisticsIndex] = useState(() => new ProjectStatsIndex())
   const statistics = useMemo(() => statisticsIndex.update(project.lines), [statisticsIndex, project.lines])
@@ -408,6 +404,8 @@ export default function App() {
     }
 
     pendingEditSnapshotRef.current = null
+    const completed = synchronizeProjectCharacters(projectRef.current)
+    if (completed !== projectRef.current) setProjectDirect(completed)
 
     if (areProjectsEqual(beforeEditSnapshot, projectRef.current)) {
       return
@@ -420,6 +418,7 @@ export default function App() {
   const commitProject = (nextProject: VNProject, previousSnapshot?: VNProject) => {
     if (!canEdit()) return
     const beforeChange = previousSnapshot ?? createHistorySnapshot()
+    nextProject = synchronizeProjectCharacters(nextProject)
 
     if (areProjectsEqual(beforeChange, nextProject)) {
       return
@@ -771,55 +770,15 @@ export default function App() {
     requestScroll(lineId)
   }
 
-  const handleRenameCharacter = (currentName: string, nextName: string) => {
-    if (!canEdit()) return false
-    const normalizedName = nextName.trim()
-
-    if (
-      !normalizedName ||
-      !isRoleSpeaker(normalizedName) ||
-      (normalizedName !== currentName && lookupCharacter(projectRef.current.characters, normalizedName))
-    ) {
-      return false
-    }
-
-    let didRename = false
-
-    commitProjectUpdate((currentProject) => {
-      const currentProfile = lookupCharacter(currentProject.characters, currentName)
-      const { [currentName]: _removedProfile, ...restCharacters } = currentProject.characters
-
-      if (!currentProfile) {
-        return currentProject
-      }
-
-      const reorderedCharacters: CharacterMap = Object.create(null)
-
-      Object.entries(restCharacters).forEach(([displayName, profile]) => {
-        reorderedCharacters[displayName] = profile
-      })
-
-      reorderedCharacters[normalizedName] = currentProfile
-      didRename = true
-
-      return {
-        ...currentProject,
-        characters: reorderedCharacters,
-        settings: {
-          ...currentProject.settings,
-          characterOrder: renameCharacterOrderEntry(
-            currentProject.settings.characterOrder,
-            currentName,
-            normalizedName
-          )
-        },
-        lines: currentProject.lines.map((line) =>
-          line.speaker.trim() === currentName ? { ...line, speaker: normalizedName } : line
-        )
-      }
+  const handleRenameCharacter = (currentName: string, nextName: string): string | null => {
+    if (!canEdit()) return "当前项目不可编辑。"
+    let error: string | null = null
+    commitProjectUpdate(current => {
+      const result = renameProjectCharacter(current, currentName, nextName)
+      error = result.error
+      return result.project
     })
-
-    return didRename
+    return error
   }
 
   const handleUpdateCharacter = (
@@ -828,8 +787,8 @@ export default function App() {
     mode: "live" | "commit" = "live"
   ) => {
     const applyCharacterPatch = (currentProject: VNProject) => {
-      const currentProfile =
-        lookupCharacter(currentProject.characters, displayName) ?? createDefaultCharacterProfile(displayName)
+      const currentProfile = lookupCharacter(currentProject.characters, displayName)
+      if (!currentProfile) return currentProject
 
       return {
         ...currentProject,
@@ -922,11 +881,6 @@ export default function App() {
       const nextLines = [...currentProject.lines]
       nextLines.splice(insertionIndex, 0, ...importedLines)
 
-      const nextCharacters = importedLines.reduce((characters, line) => {
-        const preferredId = characterIdHints[line.speaker]
-        return ensureCharacterProfile(characters, line.speaker, preferredId)
-      }, currentProject.characters)
-
       const firstImportedLineId = importedLines[0]?.id
 
       if (firstImportedLineId) {
@@ -938,11 +892,10 @@ export default function App() {
 
       setOperationStatusText(`已从纯文本插入 ${importedLines.length} 行`)
 
-      return {
+      return synchronizeProjectCharacters({
         ...currentProject,
-        characters: nextCharacters,
         lines: nextLines
-      }
+      }, { idHints: characterIdHints })
     })
 
     return true
@@ -1074,7 +1027,6 @@ export default function App() {
     }
 
     commitProjectUpdate((currentProject) => {
-      let nextCharacters = currentProject.characters
       let didReplace = false
 
       const nextLines = currentProject.lines.map((line) => {
@@ -1097,7 +1049,6 @@ export default function App() {
           replaceValue
         ).trim()
 
-        nextCharacters = ensureCharacterProfile(nextCharacters, nextSpeaker)
 
         return {
           ...line,
@@ -1111,7 +1062,6 @@ export default function App() {
 
       return {
         ...currentProject,
-        characters: nextCharacters,
         lines: nextLines
       }
     })
@@ -1136,7 +1086,6 @@ export default function App() {
     let replacedCount = 0
 
     commitProjectUpdate((currentProject) => {
-      let nextCharacters = currentProject.characters
 
       const nextLines = currentProject.lines.map((line) => {
         const speakerResult = searchScope.speaker ? replaceAllOccurrences(line.speaker, searchQuery, replaceValue) : { value: line.speaker, count: 0 }
@@ -1155,7 +1104,6 @@ export default function App() {
           content: contentResult.count > 0 ? contentResult.value : line.content
         }
 
-        nextCharacters = ensureCharacterProfile(nextCharacters, nextLine.speaker)
         return nextLine
       })
 
@@ -1165,7 +1113,6 @@ export default function App() {
 
       return {
         ...currentProject,
-        characters: nextCharacters,
         lines: nextLines
       }
     })
@@ -1187,7 +1134,7 @@ export default function App() {
     const savedRange = historyFocusRef.current.get(snapshot)
     const currentId = activeLineIdRef.current
     const range = resolveHistoryFocus(snapshot, projectRef.current, currentId, savedRange)
-    setProjectDirect(snapshot)
+    setProjectDirect(synchronizeRestoredCharacters(snapshot, projectRef.current))
     if (!range) return
     const focusId = range.focusLineId
     setActiveLineId(focusId)

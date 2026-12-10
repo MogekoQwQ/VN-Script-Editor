@@ -151,9 +151,12 @@ export function buildSpeakerSuggestions(
   characters: CharacterMap,
   query: string
 ): SpeakerSuggestion[] {
-  const normalizedQuery = normalizeSpeaker(query).toLowerCase()
+  return buildCharacterSuggestions(getActiveSpeakers(lines), characters, query)
+}
 
-  return getActiveSpeakers(lines)
+export function buildCharacterSuggestions(names: string[], characters: CharacterMap, query: string): SpeakerSuggestion[] {
+  const normalizedQuery = normalizeSpeaker(query).toLowerCase()
+  return names
     .map((displayName) => {
       const exportId = lookupCharacter(characters, displayName)?.id ?? ""
       const strippedExportId = stripOuterQuotes(exportId)

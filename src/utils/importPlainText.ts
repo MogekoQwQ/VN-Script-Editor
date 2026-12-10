@@ -169,7 +169,7 @@ function parseSpeakerLine(line: string, mode: SpeakerMatchMode): ParsedLine | nu
 
 function buildResult(parsedLines: ParsedLine[], totalInputLines: number, excludedSpeakers: Set<string>) {
   const lines: ScriptLine[] = []
-  const characterIdHints: Record<string, string> = {}
+  const characterIdHints: Record<string, string> = Object.create(null)
   const stats: PlainTextParseStats = {
     totalInputLines,
     importedLines: parsedLines.length,
@@ -194,7 +194,7 @@ function buildResult(parsedLines: ParsedLine[], totalInputLines: number, exclude
     else {
       stats.dialogueLines += 1
       activeSpeakers.add(outputLine.speaker)
-      if (parsed.characterIdHint) characterIdHints[outputLine.speaker] = parsed.characterIdHint
+      if (parsed.characterIdHint) characterIdHints[outputLine.speaker.trim()] = parsed.characterIdHint
     }
   })
   stats.speakerCount = activeSpeakers.size

@@ -14,7 +14,7 @@ assert.equal(typed.lines[0].content, before.lines[0].content, "Typing must not c
 const committed = commitLineSpeaker(typed, "a")
 assert.equal(committed.lines[0].speaker, "#endmenu")
 assert.equal(committed.lines[0].content, "")
-assert.equal(committed.characters, before.characters)
+assert.deepEqual(Object.keys(committed.characters), [], "R1 cleans profiles after the last role becomes a marker")
 assert.equal(commitLineSpeaker(committed, "a"), committed, "Blur/Enter duplicate commits must be idempotent")
 assert.equal(commitLineSpeaker(committed, "missing"), committed)
 const history = pushHistorySnapshot([], snapshot)

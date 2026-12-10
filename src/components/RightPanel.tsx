@@ -32,7 +32,7 @@ type RightPanelProps = {
   onReadingWrapCharsChange: (value: number) => void
   onEditorFontSizeChange: (value: number) => void
   onExportHeadingsChange: (enabled: boolean) => void
-  onRenameCharacter: (currentName: string, nextName: string) => boolean
+  onRenameCharacter: (currentName: string, nextName: string) => string | null
   onUpdateCharacter: (
     displayName: string,
     patch: Partial<CharacterProfile>,

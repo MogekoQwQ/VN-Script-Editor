@@ -10,7 +10,7 @@ import { buildPrintableHtml } from "../src/utils/exportPdfHtml"
 
 const line = { id: "a", speaker: " Lane \t", content: '  中文 İ😀 [变量]{标签} \\"\n\n' }
 const minimal = { lines: [line] }
-const legacy = { ...minimal, characters: { " Lane ": "old_custom", lane: { id: "", color: "#aAbBcC" }, unused: "preserve" }, settings: { characterOrder: [" Lane ", "lane", "Lane", " "] } }
+const legacy = { lines: [line, { ...line, id: "b", speaker: "lane" }], characters: { " Lane ": "old_custom", lane: { id: "", color: "#aAbBcC" }, unused: "preserve" }, settings: { characterOrder: [" Lane ", "lane", "Lane", " "] } }
 const before = JSON.stringify(legacy)
 const migrated = migrateProject(legacy)
 assert.equal(JSON.stringify(legacy), before, "candidate normalization must not mutate input")
@@ -19,7 +19,7 @@ assert.equal(migrated.lines[0].speaker, "Lane")
 assert.equal(migrated.lines[0].content, line.content, "content whitespace/escapes remain byte-for-byte")
 assert.equal(migrated.characters.Lane.id, "old_custom")
 assert.equal(migrated.characters.lane.id, "", "preserve optional empty ID for R2, do not guess its provenance")
-assert.equal(migrated.characters.unused.id, "preserve", "unused-role cleanup is R1")
+assert.equal(migrated.characters.unused, undefined, "R1 cleans unused role profiles after migration")
 for (const id of ["", " \t", '"Lane"', "custom"]) {
   assert.equal(migrateProject({ ...minimal, characters: { Lane: { id, color: "#000000" } } }).characters.Lane.id, id)
 }

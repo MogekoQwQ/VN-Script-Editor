@@ -76,7 +76,7 @@ function report() {
       let summary = null
       try {
         const project = JSON.parse(raw ?? "null")
-        if (project?.lines) summary = { title: project.title, lineCount: project.lines.length, line4: project.lines[4] }
+        if (project?.lines) summary = { title: project.title, lineCount: project.lines.length, line4: project.lines[4], characters: project.characters, characterOrder: project.settings?.characterOrder }
       } catch { /* A malformed recovery fixture is intentional. */ }
       return { fault, projectWriteAttempts, raw: raw && raw.length > 1000 ? `${raw.length} chars` : raw, summary }
     })(),
@@ -210,6 +210,13 @@ for (const label of ["A", "B"]) {
   button(`A1 开始粘贴 ${label}`, () => beginPaste(label), true)
   button(`A1 完成粘贴 ${label}`, () => finishPaste(label, `A1 粘贴 ${label}`), true)
 }
+const r1Project = {
+  version: 1, title: "R1 角色同步验收", settings: { exportHeadings: true, indent: "", readingWrapChars: 32, editorFontSize: 16, characterOrder: ["兰恩", "兰", "Lane", "lane", "未使用"] },
+  characters: { 兰: { id: "lan", color: "#112233" }, 兰恩: { id: "lane", color: "#445566" }, Lane: { id: "upper", color: "#111111" }, lane: { id: "lower", color: "#222222" }, 未使用: { id: "unused", color: "#333333" } },
+  lines: ["兰", "兰", "兰恩", "Lane", "lane"].map((speaker, i) => ({ id: `r1_${i}`, speaker, content: `第 ${i} 行正文\n尾随换行\n` }))
+}
+button("R1 载入角色样本", () => seed(JSON.stringify(r1Project)))
+button("R1 导入角色样本", () => chooseFile(JSON.stringify(r1Project)))
 controls.append(output)
 document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return

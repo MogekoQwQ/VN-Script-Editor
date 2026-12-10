@@ -31,7 +31,7 @@ assert.equal(getStatisticsRange(lines, { anchorLineId: "0", focusLineId: "0" }),
 assert.equal(getStatisticsRange(lines, { anchorLineId: "1", focusLineId: "1" }), null)
 assert.equal(getStatisticsRange(lines, { anchorLineId: "missing", focusLineId: "1" }), null)
 assert.deepEqual(getStatisticsRange(lines, { anchorLineId: "2", focusLineId: "0" }), { start: 0, end: 2, label: "选区统计" })
-const roleProps = { activeSpeakers: ["作者"], characters: { 作者: { id: "writer", color: "#000000" } }, statistics: new Map([["作者", { chars: 123456, lines: 1234 }]]), onRenameCharacter: () => true, onUpdateCharacter: noop, onReorderCharacters: noop, onBeginEdit: noop, onEndEdit: noop, onShowStatisticsChange: noop }
+const roleProps = { activeSpeakers: ["作者"], characters: { 作者: { id: "writer", color: "#000000" } }, statistics: new Map([["作者", { chars: 123456, lines: 1234 }]]), onRenameCharacter: () => null, onUpdateCharacter: noop, onReorderCharacters: noop, onBeginEdit: noop, onEndEdit: noop, onShowStatisticsChange: noop }
 const characters = renderToStaticMarkup(<CharacterMapEditor {...roleProps} showStatistics />)
 assert(characters.includes("显示统计"))
 assert(characters.replace(/<[^>]*>/g, "").includes("1234行 123456字"))

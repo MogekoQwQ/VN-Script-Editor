@@ -1400,3 +1400,5 @@ code {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) 2rem 1.25rem;
   }
 }
+
+.character-rename-error { grid-column: 1 / -1; margin: 0; color: #a33; font-size: 12px; overflow-wrap: anywhere; }

@@ -1,6 +1,6 @@
 import { APP_NAME, APP_VERSION } from "../constants/app"
 import type { VNProject } from "../types"
-import { createDefaultCharacterProfile, getActiveSpeakers, lookupCharacter } from "./characters"
+import { synchronizeProjectCharacters } from "./characterSync"
 
 export function stampProjectMeta(project: VNProject, timestamp = new Date().toISOString()): VNProject {
   return {
@@ -14,14 +14,8 @@ export function stampProjectMeta(project: VNProject, timestamp = new Date().toIS
   }
 }
 
-// Save/export the latest live text without committing/blur or mutating its role map.
-// Only fill missing profiles here; completed-edit synchronization remains R1.
-// Live speaker whitespace is retained; restore/import normalizes its candidate in D1.
+// Build an isolated, consistent role map from the latest text, without ending
+// native editing or mutating the completed-operation role baseline in memory.
 export function createProjectSaveSnapshot(project: VNProject): VNProject {
-  const missing = getActiveSpeakers(project.lines).filter(name => !lookupCharacter(project.characters, name))
-  const characters = missing.length ? {
-    ...project.characters,
-    ...Object.fromEntries(missing.map(name => [name, createDefaultCharacterProfile(name)]))
-  } : project.characters
-  return stampProjectMeta({ ...project, characters })
+  return stampProjectMeta(synchronizeProjectCharacters(project, { normalizeSpeakers: false }))
 }

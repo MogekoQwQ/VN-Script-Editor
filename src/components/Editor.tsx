@@ -6,7 +6,7 @@ import type { CharacterMap, ScriptLine } from "../types"
 import type { LineRangeSelection } from "../utils/lineOperations"
 import { isCharacterSpeakerName } from "../utils/lineTypes"
 import { DEFAULT_CHARACTER_COLOR, resolveCharacterColor } from "../utils/colors"
-import { buildSpeakerSuggestions, getActiveSpeakers, lookupCharacter } from "../utils/characters"
+import { buildCharacterSuggestions, lookupCharacter } from "../utils/characters"
 import { BatchToolbar } from "./BatchToolbar"
 import { LineEditor } from "./LineEditor"
 import { hiddenLineIds, revealLineIndices, type ScriptStructure } from "../utils/scriptStructure"
@@ -208,10 +208,10 @@ export function Editor(props: EditorProps) {
     const [start, end] = anchor < focus ? [anchor, focus] : [focus, anchor]
     return new Set(lines.slice(start, end + 1).map((line) => line.id))
   }, [lineRangeSelection, lines])
-  const activeSpeakers = useMemo(() => getActiveSpeakers(lines), [lines])
+  const activeSpeakers = useMemo(() => Object.keys(characters), [characters])
   const speakerOptionsKey = JSON.stringify(activeSpeakers.map((name) => [name, lookupCharacter(characters, name)?.id ?? ""]))
   // Dialogue edits must not invalidate the suggestions passed to every row.
-  const speakerOptions = useMemo(() => buildSpeakerSuggestions(lines, characters, ""), [speakerOptionsKey])
+  const speakerOptions = useMemo(() => buildCharacterSuggestions(activeSpeakers, characters, ""), [speakerOptionsKey])
 
   useEffect(() => {
     if (!typewriterMode || !activeLineId) return
