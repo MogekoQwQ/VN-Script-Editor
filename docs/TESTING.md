@@ -95,7 +95,7 @@
 
 ### 样本与关键组合
 
-资源：[longProject.ts](../tests/fixtures/longProject.ts)、[native-history.html](../tests/fixtures/native-history.html)、[search-wrapping.html](../tests/fixtures/search-wrapping.html)。现有万行样本只有两角色、单级标题、备注、不同正文长度和部分换行；应补四级标题、Menu/Option、空剧情/不完整结构、长名称、多角色、极长单行、尾随换行、Unicode/转义、折叠跨区、离屏批量修改与历史。万行是基础不是容量上限；比较同样行数不同总字数，按风险增加规模。
+资源：[longProject.ts](../tests/fixtures/longProject.ts)、[native-history.html](../tests/fixtures/native-history.html)、[search-wrapping.html](../tests/fixtures/search-wrapping.html)。原 createLongProject 保持逻辑测试契约；新增 createRepresentativeLongProject：四级标题、完整 Menu/Option、末尾未闭合 Menu、五角色含大小写身份和长名称、空内容、超长正文（stress_5000）、手动/尾随换行、Unicode/转义。以 stress_0 章节折叠、stress_5000 离屏修改/历史恢复为操作定位点，这些组合仍需真实验证。万行是基础不是容量上限；比较同样行数不同总字数，按风险增加规模。
 
 重点组合：speaker 中途停顿保存/恢复且内存角色不变；改名/归并/删光台词后的历史同步；草稿收起/换项目；异步返回前换项目/删目标/改焦点/继续编辑；只读页快捷键/异步结果；离屏 undo、同数量重排、折叠内历史焦点；用户手滚与打字机/边缘拖选竞争。
 
@@ -142,3 +142,29 @@ npm run test -- tests/search.test.tsx tests/historyFocus.test.ts
 ## 7. 本轮开发验证（2026-12-10）
 
 T1：新增 scripts/run-tests.mjs 与 npm test，业务基准 e1b15a1。完整 19 个旧测试一次全部通过；history 2、search + historyFocus 3、characters 2 个通过；不存在选择器以及有效+无效混合选择均退出 1；临时故意失败脚本报告 0 通过/1 失败并退出 1，随后移除。未改旧断言、未生成测试产物。该结果不代替 V1 浏览器基线。
+
+
+<a id="v1-current"></a>
+
+### V1 本轮浏览器基线（2026-12-10）
+
+业务基准 587199a（未改编辑器），新增测试夹具；Windows 10 x64，内置 Chromium 158，1280×720，DPR 1，16px/32 字宽，Vite 开发模式，无 CPU 限速。夹具用 Profiler，未套 StrictMode；不是生产性能指标。使用专用 127.0.0.1:5197 origin 和隔离浏览器，不导入真实用户数据。
+
+复现：`node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5197 --strictPort`，在全新隔离浏览器打开 `/VN-Script-Editor/tests/fixtures/browser-baseline.html`，点击“载入万行样本”。固定底部测试栏只显示测量，不参与编辑区布局；会遮挡底部区域。读取 DOM 基线、清零测量均保留字段焦点。测试页面会写入此专用 origin 的存储，不应在日常编辑 origin 使用。
+
+沙箱内服务启动成功但内置及桌面 Chrome 无痕窗口均 ERR_CONNECTION_TIMED_OUT；将同一服务以授权方式运行在沙箱外、只监听 loopback 后两者可访问，无新增依赖或更改网络安全设置。最初 npm 参数被当前 PowerShell/npm 解析，改用直接 node 命令。
+
+| 操作/指标 | 实际结果及解释 |
+| --- | --- |
+| 混合 10,000 行加载 | 可打开；初始 18 个脚本行 DOM、0 个原生行输入控件（不含右侧设置控件） |
+| stress_4 点击正文 | 20 行 DOM、1 个 textarea；文字起点 x=444.6875，行高 32.984375 均保持；正文显示盒高 27.390625→26px；工具条隐藏导致全区 y 位移 99px，不能将其误作正文行高变化；关联 L1 |
+| 清零后 End、真实按键 a | 输入事件至下一 rAF 32.7ms；采样时 2 次 React commit、Profiler 累计 render 27.8ms。单次观测，未含系统按键至事件派发，不是 P95 或完整输入延迟；之后自动保存 commit 不在此窗口 |
+| 原生 Ctrl+Z / Ctrl+Shift+Z | stress_4 文本“短句。a”→“短句。”→“短句。a”；Tab 转到 speaker input |
+| Escape 后 gutter，项目撤销/重做 | 相同文本往返成功；只证明该编辑会话路径 |
+| Shift 点击相邻 gutter | 两行高度仍为 32.984375，相对起点差仍 34px；滚动定位使绝对 y 改变，不能据此认定文本重排；尚未完成连续拖选几何验证 |
+| 在编辑区滚动 12 页 | scrollTop=9274，首挂载 stress_129，29 行 DOM、0 个行编辑控件；非逐帧稳定性/帧率验收 |
+| 长 speaker 浏览态 | stress_6 高 110.375px，普通短行 32.984375px；长名称折行现状与 L1 目标有差距 |
+
+静态调用链仍显示普通正文变更引发 App 的 getActiveSpeakers、parseScriptStructure、stats.update、Editor 可见数组及 key 相关失效和 JSON 序列化；本轮未插桩统计这些函数调用次数，F1/S2 仍待实施。没有为基线修复任何目标外行为。
+
+待验：字体加载后的完整断行/文本 Range 几何、Custom Highlight/mark 两路径、hover/连续拖选反馈、超长正文增高/光标可见、折叠/离屏修改及恢复的滚动锚点、多次输入分布、真实中文输入法。样本存在不等于这些操作已验收。新增 longProjectFixture 逻辑测试通过，应用 noEmit 类型检查通过；未运行生产构建或全面回归。
