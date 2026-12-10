@@ -6,7 +6,7 @@ import type { CharacterMap, ScriptLine } from "../types"
 import type { LineRangeSelection } from "../utils/lineOperations"
 import { isCharacterSpeakerName } from "../utils/lineTypes"
 import { DEFAULT_CHARACTER_COLOR, resolveCharacterColor } from "../utils/colors"
-import { buildSpeakerSuggestions, getActiveSpeakers } from "../utils/characters"
+import { buildSpeakerSuggestions, getActiveSpeakers, lookupCharacter } from "../utils/characters"
 import { BatchToolbar } from "./BatchToolbar"
 import { LineEditor } from "./LineEditor"
 import { hiddenLineIds, revealLineIndices, type ScriptStructure } from "../utils/scriptStructure"
@@ -209,7 +209,7 @@ export function Editor(props: EditorProps) {
     return new Set(lines.slice(start, end + 1).map((line) => line.id))
   }, [lineRangeSelection, lines])
   const activeSpeakers = useMemo(() => getActiveSpeakers(lines), [lines])
-  const speakerOptionsKey = JSON.stringify(activeSpeakers.map((name) => [name, characters[name]?.id ?? ""]))
+  const speakerOptionsKey = JSON.stringify(activeSpeakers.map((name) => [name, lookupCharacter(characters, name)?.id ?? ""]))
   // Dialogue edits must not invalidate the suggestions passed to every row.
   const speakerOptions = useMemo(() => buildSpeakerSuggestions(lines, characters, ""), [speakerOptionsKey])
 
@@ -302,7 +302,7 @@ export function Editor(props: EditorProps) {
           const line = visibleLines[virtualRow.index]
           const block = foldableBlocks.get(line.id)
           const normalizedSpeaker = line.speaker.trim()
-          const profile = characters[normalizedSpeaker]
+          const profile = lookupCharacter(characters, normalizedSpeaker)
           const speakerColor = isCharacterSpeakerName(normalizedSpeaker) ? resolveCharacterColor(profile?.color ?? DEFAULT_CHARACTER_COLOR) : undefined
           return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className={`virtual-script-row${activeLineId === line.id ? " is-active" : ""}${lineIdsInRange.has(line.id) ? " is-range-selected" : ""}`} style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
             <LineEditor readOnly={props.readOnly} line={line} editingField={!props.readOnly && editingTarget?.lineId === line.id ? editingTarget.field : null} onRequestEdit={requestEdit} speakerColor={speakerColor} speakerOptions={speakerOptions}

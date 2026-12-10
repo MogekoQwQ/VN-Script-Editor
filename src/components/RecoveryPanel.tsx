@@ -19,6 +19,7 @@ export function RecoveryPanel({ recovery, statusText, onBackup, onCreate, onRese
       <p>{recovery.kind === "unavailable"
         ? "无法读取浏览器本地存储。当前已暂停项目写入，请检查浏览器存储权限后重试。"
         : "本地数据已保留，但无法恢复为当前支持的项目。已暂停编辑和自动保存，请先下载原始数据备份。"}</p>
+      {recovery.kind === "invalid" && recovery.detail && <p role="alert">{recovery.detail}</p>}
       <p>如需继续，可明确选择新建、导入或示例项目来替换本地数据。替换成功后恢复编辑。</p>
       <div className="panel-actions">
         {recovery.kind === "invalid" && <button type="button" onClick={onBackup}>下载原始数据备份</button>}

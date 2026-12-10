@@ -141,6 +141,25 @@ function chooseFile(raw: string) {
 button("测试合法导入文件", () => chooseFile(JSON.stringify(createRepresentativeLongProject())))
 button("测试无效导入文件", () => chooseFile('{"lines":"bad"}'))
 button("测试未来导入文件", () => chooseFile('{"version":999,"lines":[]}'))
+// D1 boundary fixtures: real file-input/import and local-recovery paths, never app internals.
+const d1Candidate = {
+  title: "D1 迁移候选",
+  characters: JSON.parse('{"__proto__":{"id":"prototype_role","color":"#123456"}," Lane ":"legacy_id"}'),
+  lines: [
+    { id: "duplicate", speaker: " Lane ", content: "  保留空白\n尾随换行\n" },
+    { id: "duplicate", speaker: "__proto__", content: "原型名称角色" },
+    { speaker: "constructor", content: "缺失 ID" },
+    { id: "end", speaker: " #endmenu ", content: "保留汇合备注" },
+    { id: "open", speaker: "#menu", content: "未闭合结构可以保存" }
+  ]
+}
+button("D1 导入迁移候选", () => chooseFile(JSON.stringify(d1Candidate)))
+button("D1 导入错误正文", () => chooseFile(JSON.stringify({ lines: [{ id: "bad", speaker: "Lane", content: 123 }] })))
+button("D1 导入角色冲突", () => chooseFile(JSON.stringify({ ...d1Candidate, characters: { " Lane ": "one", Lane: "two" } })))
+button("D1 恢复错误正文", () => seed(JSON.stringify({ lines: [{ id: "bad", speaker: "Lane", content: 123 }] })))
+button("D1 恢复未知字段", () => seed(JSON.stringify({ ...d1Candidate, translations: ["不得丢弃"] })))
+button("D1 恢复迁移候选", () => seed(JSON.stringify(d1Candidate)))
+
 let finishFile: (() => void) | null = null
 const nativeFileText = File.prototype.text
 File.prototype.text = function() {

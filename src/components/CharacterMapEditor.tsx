@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react"
 import type { CharacterMap, CharacterProfile } from "../types"
-import { createDefaultCharacterProfile } from "../utils/characters"
+import { createDefaultCharacterProfile, lookupCharacter } from "../utils/characters"
 import { ColorPopover } from "./ColorPopover"
 import type { CharacterStats } from "../utils/stats"
 
@@ -245,7 +245,7 @@ export function CharacterMapEditor({
             statistics={showStatistics ? statistics.get(displayName) : undefined}
             key={displayName}
             displayName={displayName}
-            profile={characters[displayName] ?? createDefaultCharacterProfile(displayName)}
+            profile={lookupCharacter(characters, displayName) ?? createDefaultCharacterProfile(displayName)}
             isDragging={draggingDisplayName === displayName}
             isDragOver={dragOverDisplayName === displayName && draggingDisplayName !== displayName}
             onRenameCharacter={onRenameCharacter}

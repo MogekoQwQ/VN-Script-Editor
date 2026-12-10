@@ -1,3 +1,4 @@
+import { getCharacterProfile } from "./characters"
 import type { CharacterProfile, VNProject } from "../types"
 import { getHeadingLevel, isHeadingSpeaker, isNarrationSpeaker, isNoteSpeaker, isMenuSpeaker, normalizeSpeaker } from "./lineTypes"
 import { resolveCharacterColor } from "./colors"
@@ -78,7 +79,7 @@ export function buildPrintableHtml(
         return `<p class="vn-line">${formatHtmlText(content)}</p>`
       }
 
-      const speakerColor = getCharacterColor(project.characters[speaker])
+      const speakerColor = getCharacterColor(getCharacterProfile(project, speaker))
 
       return [
         `<p class="vn-line">`,

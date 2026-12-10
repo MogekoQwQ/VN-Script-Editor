@@ -1,4 +1,6 @@
 import type { VNProject } from "../types"
+import { hasSupportedProjectVersion, getProjectValidationError, isObjectLike } from "./projectValidation"
+export { hasSupportedProjectVersion } from "./projectValidation"
 
 export const STORAGE_KEY = "vn-script-editor-current-project"
 type ProjectStorageAccess = Pick<Storage, "getItem" | "setItem" | "removeItem">
@@ -7,15 +9,8 @@ type StorageProvider = () => ProjectStorageAccess
 export type LocalProjectLoadResult =
   | { kind: "missing" }
   | { kind: "valid"; project: VNProject; raw: string }
-  | { kind: "invalid"; raw: string; reason: "json" | "model" | "version" }
+  | { kind: "invalid"; raw: string; reason: "json" | "model" | "version"; detail?: string }
   | { kind: "unavailable" }
-
-// S1 rejects explicitly unsupported versions; full model/ID validation belongs to D1.
-export function hasSupportedProjectVersion(value: unknown): boolean {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false
-  const version = (value as { version?: unknown }).version
-  return version === undefined || version === 1
-}
 
 export function readLocalProject(
   normalize: (value: unknown) => VNProject | null,
@@ -34,7 +29,11 @@ export function readLocalProject(
   } catch {
     return { kind: "invalid", raw, reason: "json" }
   }
-  if (!hasSupportedProjectVersion(parsed)) return { kind: "invalid", raw, reason: "version" }
+  const detail = getProjectValidationError(parsed)
+  if (detail) return {
+    kind: "invalid", raw, detail,
+    reason: isObjectLike(parsed) && !hasSupportedProjectVersion(parsed) ? "version" : "model"
+  }
   try {
     const project = normalize(parsed)
     return project ? { kind: "valid", project, raw } : { kind: "invalid", raw, reason: "model" }

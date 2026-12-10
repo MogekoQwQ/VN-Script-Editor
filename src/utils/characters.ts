@@ -35,12 +35,17 @@ export function createDefaultCharacterProfile(
   }
 }
 
+// Role names are arbitrary strings, including Object.prototype property names.
+export function lookupCharacter(characters: CharacterMap, name: string): CharacterProfile | undefined {
+  return Object.prototype.hasOwnProperty.call(characters, name) ? characters[name] : undefined
+}
+
 export function getCharacterProfile(
   project: VNProject,
   speaker: string
 ): CharacterProfile | undefined {
   const normalizedSpeaker = normalizeSpeaker(speaker)
-  return project.characters[normalizedSpeaker]
+  return lookupCharacter(project.characters, normalizedSpeaker)
 }
 
 export function ensureCharacterProfile(
@@ -50,7 +55,7 @@ export function ensureCharacterProfile(
 ): CharacterMap {
   const normalizedSpeaker = normalizeSpeaker(speaker)
 
-  if (!isRoleSpeaker(normalizedSpeaker) || characters[normalizedSpeaker]) {
+  if (!isRoleSpeaker(normalizedSpeaker) || lookupCharacter(characters, normalizedSpeaker)) {
     return characters
   }
 
@@ -150,7 +155,7 @@ export function buildSpeakerSuggestions(
 
   return getActiveSpeakers(lines)
     .map((displayName) => {
-      const exportId = characters[displayName]?.id ?? ""
+      const exportId = lookupCharacter(characters, displayName)?.id ?? ""
       const strippedExportId = stripOuterQuotes(exportId)
 
       return {

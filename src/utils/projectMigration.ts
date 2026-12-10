@@ -1,6 +1,8 @@
 import { APP_NAME, APP_VERSION } from "../constants/app"
 import { DEFAULT_CHARACTER_COLOR } from "./colors"
-import { createDefaultCharacterProfile } from "./characters"
+import { createDefaultCharacterProfile, getActiveSpeakers, lookupCharacter } from "./characters"
+import { createLineId } from "./ids"
+import { getProjectValidationError } from "./projectValidation"
 import type {
   CharacterMap,
   CharacterProfile,
@@ -66,8 +68,8 @@ export function normalizeCharacterProfile(
   const fallbackProfile = createDefaultCharacterProfile(displayName)
 
   return {
-    id: typeof value?.id === "string" && value.id.trim() ? value.id : fallbackProfile.id,
-    color: typeof value?.color === "string" ? value.color : DEFAULT_CHARACTER_COLOR
+    id: typeof value?.id === "string" ? value.id : fallbackProfile.id,
+    color: typeof value?.color === "string" ? value.color.trim() : DEFAULT_CHARACTER_COLOR
   }
 }
 
@@ -80,22 +82,30 @@ export function normalizeCharacterMap(
 
   return Object.fromEntries(
     Object.entries(characters).map(([displayName, value]) => [
-      displayName,
-      normalizeCharacterProfile(displayName, value)
+      displayName.trim(),
+      normalizeCharacterProfile(displayName.trim(), value)
     ])
   )
 }
 
-function normalizeLines(lines: ScriptLine[] | undefined) {
-  if (!Array.isArray(lines)) {
-    return []
+// Reserve every original key before repair, including valid keys appearing later.
+function normalizeLines(lines: ScriptLine[]) {
+  const occupied = new Set(lines.flatMap(line => typeof line.id === "string" && line.id.trim() ? [line.id] : []))
+  const seen = new Set<string>()
+  let suffix = 0
+  const nextId = () => {
+    const base = createLineId()
+    let id = base
+    while (occupied.has(id)) id = `${base}_${++suffix}`
+    occupied.add(id)
+    return id
   }
-
-  return lines.map((line, index) => ({
-    id: typeof line?.id === "string" && line.id ? line.id : `line_${index + 1}`,
-    speaker: typeof line?.speaker === "string" ? line.speaker : "",
-    content: typeof line?.content === "string" ? line.content : ""
-  }))
+  if (!lines.length) return [{ id: nextId(), speaker: "", content: "" }]
+  return lines.map(line => {
+    const id = typeof line.id === "string" && line.id.trim() && !seen.has(line.id) ? line.id : nextId()
+    seen.add(id)
+    return { id, speaker: line.speaker.trim(), content: line.content }
+  })
 }
 
 function normalizeCharacterOrder(characterOrder: unknown) {
@@ -103,18 +113,29 @@ function normalizeCharacterOrder(characterOrder: unknown) {
     return []
   }
 
-  return characterOrder.filter((value): value is string => typeof value === "string")
+  return [...new Set((characterOrder as string[]).map(name => name.trim()).filter(Boolean))]
 }
 
-export function migrateProject(project: LegacyProject): VNProject {
+export function migrateProject(value: unknown): VNProject {
+  const error = getProjectValidationError(value)
+  if (error) throw new Error(error)
+  const project = value as LegacyProject
+  const lines = normalizeLines(project.lines!)
+  const existing = normalizeCharacterMap(project.characters)
+  const characters = {
+    ...existing,
+    ...Object.fromEntries(getActiveSpeakers(lines).filter(name => !lookupCharacter(existing, name))
+      .map(name => [name, createDefaultCharacterProfile(name)]))
+  }
   return {
-    version: typeof project?.version === "number" ? project.version : 1,
+    version: 1,
     title: typeof project?.title === "string" ? project.title : "",
-    characters: normalizeCharacterMap(project.characters),
-    lines: normalizeLines(project.lines),
+    characters,
+    lines,
     settings: {
       ...defaultSettings,
-      ...project.settings,
+      exportHeadings: project.settings?.exportHeadings ?? defaultSettings.exportHeadings,
+      indent: project.settings?.indent ?? defaultSettings.indent,
       readingWrapChars: clampReadingWrapChars(
         Number(project.settings?.readingWrapChars ?? defaultSettings.readingWrapChars)
       ),

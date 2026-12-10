@@ -34,14 +34,14 @@ import {
 import {
   createProjectStorage,
   readLocalProject,
-  hasSupportedProjectVersion,
   type LocalProjectLoadResult
 } from "./utils/projectStorage"
-import { validateProjectLike } from "./utils/projectValidation"
+import { getProjectValidationError } from "./utils/projectValidation"
 import { buildTimestampedFilename } from "./utils/filenames"
 import { findMatches, type SearchMatch, type SearchScope } from "./utils/search"
 import {
   createDefaultCharacterProfile,
+  lookupCharacter,
   ensureCharacterProfile,
   getActiveSpeakers,
   renameCharacterOrderEntry,
@@ -110,12 +110,8 @@ function ensureProjectHasLine(project: VNProject): VNProject {
 }
 
 function normalizeProjectData(raw: unknown): VNProject | null {
-  if (!validateProjectLike(raw) || !hasSupportedProjectVersion(raw)) {
-    return null
-  }
-
   try {
-    return ensureProjectHasLine(migrateProject(raw as VNProject))
+    return ensureProjectHasLine(migrateProject(raw))
   } catch {
     return null
   }
@@ -753,7 +749,7 @@ export default function App() {
     if (
       !normalizedName ||
       !isRoleSpeaker(normalizedName) ||
-      (normalizedName !== currentName && projectRef.current.characters[normalizedName])
+      (normalizedName !== currentName && lookupCharacter(projectRef.current.characters, normalizedName))
     ) {
       return false
     }
@@ -761,13 +757,14 @@ export default function App() {
     let didRename = false
 
     commitProjectUpdate((currentProject) => {
-      const { [currentName]: currentProfile, ...restCharacters } = currentProject.characters
+      const currentProfile = lookupCharacter(currentProject.characters, currentName)
+      const { [currentName]: _removedProfile, ...restCharacters } = currentProject.characters
 
       if (!currentProfile) {
         return currentProject
       }
 
-      const reorderedCharacters: CharacterMap = {}
+      const reorderedCharacters: CharacterMap = Object.create(null)
 
       Object.entries(restCharacters).forEach(([displayName, profile]) => {
         reorderedCharacters[displayName] = profile
@@ -803,7 +800,7 @@ export default function App() {
   ) => {
     const applyCharacterPatch = (currentProject: VNProject) => {
       const currentProfile =
-        currentProject.characters[displayName] ?? createDefaultCharacterProfile(displayName)
+        lookupCharacter(currentProject.characters, displayName) ?? createDefaultCharacterProfile(displayName)
 
       return {
         ...currentProject,
@@ -925,12 +922,6 @@ export default function App() {
   const handleImportProjectFile = async (file: File) => {
     if (!writer.canWrite || storage.conflicted) return
     const permissionToken = writer.epoch
-    const confirmed = window.confirm(storage.blocked ? "导入将替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "导入项目会替换当前内容。确定继续吗？")
-
-    if (!confirmed) {
-      return
-    }
-
     try {
       const rawText = await file.text()
       if (!writer.isCurrent(permissionToken)) return
@@ -943,15 +934,18 @@ export default function App() {
         return
       }
 
-      if (!validateProjectLike(parsedValue)) {
-        setOperationStatusText("导入失败：文件不是有效的项目文件。")
+      const validationError = getProjectValidationError(parsedValue)
+      if (validationError) {
+        setOperationStatusText(`导入失败：${validationError}`)
         return
       }
-
       const importedProject = normalizeProjectData(parsedValue)
+      if (!importedProject) throw new Error("invalid project")
 
-      if (!importedProject) {
-        throw new Error("invalid project")
+      const confirmed = window.confirm(storage.blocked ? "导入将替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "导入项目会替换当前内容。确定继续吗？")
+
+      if (!confirmed) {
+        return
       }
 
       const stampedImportedProject = stampProjectMeta(importedProject)

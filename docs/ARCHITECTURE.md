@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2/S3 已更新恢复、写入边界、自动保存及单写入者协调，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2/S3/D1 已更新恢复、写入边界、自动保存、单写入者协调及项目校验迁移，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -61,7 +61,10 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - WriterAccessNotice 提供状态、主动“保存并释放编辑权”和“重新读取并申请编辑权”。释放前补写失败则继续持锁以便重试/备份；真实 pagehide/freeze 必须释放，失败时保留 conflict 只读状态，pageshow/resume 不自动丢弃未保存副本。正常恢复重新申请并重读；仅 hidden 不释放。失效请求按权限 epoch 丢弃；StrictMode 重启先等待本实例过期请求释放，防止误持锁/自竞争。
 - UI 禁用正文编辑及项目资料/替换/行写操作；App 公共更新/历史入口同时检查实时权限，存储闸门是最终边界。字段文本原生复制、整行复制、查找导航、折叠、界面偏好及项目/Ren'Py/阅读稿导出保持可用。异步 file.text/剪贴板结果只在发起时的权限 epoch 仍有效时提交；同一租约内普通切项目、焦点和目标语义仍属 A1。
 - 限制：Web Locks 只协调遵守协议的同源存储分区实例。legacy/外部脚本不受锁约束，localStorage 比较与写入也不是原子 CAS；事件和写前核对用于发现/阻断已检测冲突，不能保证任意不遵守协议代码在检查后绝不插写。PWA 安装/真实 BFCache/系统冻结专项仍见 TESTING。
-- [projectValidation.ts](../src/utils/projectValidation.ts) 校验宽松；[projectMigration.ts](../src/utils/projectMigration.ts) 补默认、规范旧角色值、限数字，但不去重 ID；S1 恢复/导入边界会拒绝显式非 1 版本，但迁移器自身不负责版本判断；空角色导出 ID 补非空默认。角色字典存在继承属性边界。
+- [projectValidation.ts](../src/utils/projectValidation.ts) 是恢复/导入及迁移器共同使用的外部格式白名单，`getProjectValidationError` 返回首个错误路径。允许 version 1 或缺版本旧格式；lines 必须为对象数组，speaker/content 必须是字符串。根、行、角色资料、设置和 meta 的未知字段、错误类型、非有限数值及角色键 trim 冲突明确拒绝；不把无法解释的文字转为空串。可修复行 ID 不在外部形状检查中拒绝，Menu 完整性另由结构解析判断。
+- [projectMigration.ts](../src/utils/projectMigration.ts) 自身先校验再生成独立候选：保留首个有效行 ID，预留全部原有效 ID 再修复缺失/错误/重复 ID；生成器碰撞追加后缀，不覆盖后续行。空文档补一条空白行；speaker/角色键及角色排序 trim，content 原样保留，排序去空去重。缺 title/设置/meta/角色资料字段补默认，有限字号/宽度限幅；颜色要求六位 hex，规范外围空白。
+- 兼容现有历史中的 `characters: {名称: 导出ID字符串}` 和对象资料；保留每个已有字符串 ID（含空/空白及与旧默认相同的值），不猜测其来源。补齐当前角色缺失资料，已有未使用资料暂不清理；完整生命周期及可选 ID 消费端分别属 R1/R2。`lookupCharacter` 只读自有属性；补全、显示、编辑、保存快照和导出均使用安全查询，`__proto__`/`constructor` 等可作为普通角色，改名复制字典不触发原型 setter。
+- App 文件导入先读取、校验、迁移候选，再确认并调用统一替换边界；失败仅反馈，不提交候选或重置历史。`readLocalProject` 校验失败保留 raw，附具体字段诊断，S1 阻断后续写入；合法迁移仍以原 raw 作为 S3 比较基线，不因初始化修复自动改写存储。取得锁后的重读也走相同链路。保存快照不强制提交活动 speaker，恢复候选再 trim，完成操作同步仍属 R1。
 - [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目会话 key 重建 Editor/Outline/RightPanel，清理原工具会话；收起草稿仍会卸载丢失。S3 权限变更会使旧异步结果失效，完整项目/目标生命周期见 A1。
 - [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，当前跳过 `#endmenu`。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。
 - `handleClearLocalProject` 和 props 链没有 UI 入口；初始化失败不再调用删除；遗留 callback 仅调用受闸门保护的 storage.clear，独立清理见 C1。

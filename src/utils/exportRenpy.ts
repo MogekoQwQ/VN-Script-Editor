@@ -1,3 +1,4 @@
+import { getCharacterProfile } from "./characters"
 import type { CharacterProfile, VNProject } from "../types"
 import { parseScriptStructure } from "./scriptStructure"
 import { isHeadingSpeaker, isNarrationSpeaker, isNoteSpeaker, normalizeSpeaker } from "./lineTypes"
@@ -61,7 +62,7 @@ function exportFlat(project: VNProject, options: RenpyExportOptions) {
       return
     }
 
-    const characterId = resolveCharacterId(project.characters[speaker], speaker)
+    const characterId = resolveCharacterId(getCharacterProfile(project, speaker), speaker)
     output.push(`${characterId} "${escapeRenpyText(rawContent)}"`)
   })
 
