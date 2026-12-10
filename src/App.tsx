@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { APP_NAME, APP_VERSION } from "./constants/app"
 import { Editor, type FocusField, type FocusRequest, type ScrollRequest } from "./components/Editor"
 import { Outline } from "./components/Outline"
+import { RecoveryPanel } from "./components/RecoveryPanel"
+import { downloadRecoveryBackup } from "./utils/recoveryBackup"
 import { RightPanel } from "./components/RightPanel"
 import type { PlainTextInsertPayload } from "./components/PlainTextInsertPanel"
 import { commitLineSpeaker } from "./utils/speakerCommit"
@@ -25,9 +27,10 @@ import {
   migrateProject
 } from "./utils/projectMigration"
 import {
-  clearLocalProject,
-  loadProjectFromLocal,
-  saveProjectToLocal
+  createProjectStorage,
+  readLocalProject,
+  hasSupportedProjectVersion,
+  type LocalProjectLoadResult
 } from "./utils/projectStorage"
 import { validateProjectLike } from "./utils/projectValidation"
 import { buildTimestampedFilename } from "./utils/filenames"
@@ -56,6 +59,7 @@ type LineClipboard = {
 type InitialProjectState = {
   project: VNProject
   restoredFromLocal: boolean
+  localResult: LocalProjectLoadResult
 }
 
 function createEmptyLine(): ScriptLine {
@@ -114,7 +118,7 @@ function ensureProjectHasLine(project: VNProject): VNProject {
 }
 
 function normalizeProjectData(raw: unknown): VNProject | null {
-  if (!validateProjectLike(raw)) {
+  if (!validateProjectLike(raw) || !hasSupportedProjectVersion(raw)) {
     return null
   }
 
@@ -126,24 +130,13 @@ function normalizeProjectData(raw: unknown): VNProject | null {
 }
 
 function loadInitialProjectState(): InitialProjectState {
-  const localProject = loadProjectFromLocal()
-
-  if (localProject) {
-    const migratedProject = normalizeProjectData(localProject)
-
-    if (migratedProject) {
-      return {
-        project: migratedProject,
-        restoredFromLocal: true
-      }
-    }
-
-    clearLocalProject()
-  }
-
+  const localResult = readLocalProject(normalizeProjectData)
   return {
-    project: ensureProjectHasLine(migrateProject(defaultProject)),
-    restoredFromLocal: false
+    project: localResult.kind === "valid"
+      ? localResult.project
+      : ensureProjectHasLine(migrateProject(defaultProject)),
+    restoredFromLocal: localResult.kind === "valid",
+    localResult
   }
 }
 
@@ -213,6 +206,11 @@ function replaceAllOccurrences(value: string, query: string, replacement: string
 
 export default function App() {
   const [initialProjectState] = useState(loadInitialProjectState)
+  const [storage] = useState(() => createProjectStorage(initialProjectState.localResult))
+  const [recovery, setRecovery] = useState(() => {
+    const result = initialProjectState.localResult
+    return result.kind === "invalid" || result.kind === "unavailable" ? result : null
+  })
   const [initialUiState] = useState(loadEditorUiState)
   const [project, setProject] = useState<VNProject>(initialProjectState.project)
   const [undoStack, setUndoStack] = useState<VNProject[]>([])
@@ -233,10 +231,10 @@ export default function App() {
   const [isTextEditing, setIsTextEditing] = useState(false)
   const [isRangeDragging, setIsRangeDragging] = useState(false)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(
-    initialProjectState.restoredFromLocal ? "saved" : "idle"
+    recovery ? "error" : initialProjectState.restoredFromLocal ? "saved" : "idle"
   )
   const [saveStatusText, setSaveStatusText] = useState(
-    initialProjectState.restoredFromLocal
+    recovery ? "项目写入已暂停，原始本地数据未被替换。" : initialProjectState.restoredFromLocal
       ? "\u5df2\u6062\u590d\u672c\u5730\u9879\u76ee"
       : "\u672a\u4fdd\u5b58"
   )
@@ -362,6 +360,7 @@ export default function App() {
   }, [searchMatches.length, searchQuery])
 
   useEffect(() => {
+    if (storage.blocked) return
     const serializedProject = JSON.stringify(project)
 
     if (autosaveSuspendedSnapshotRef.current === serializedProject) {
@@ -384,7 +383,7 @@ export default function App() {
 
     const timeoutId = window.setTimeout(() => {
       const persistedProject = stampProjectMeta(project)
-      const didSave = saveProjectToLocal(persistedProject)
+      const didSave = storage.save(persistedProject)
 
       if (didSave) {
         lastPersistedSnapshotRef.current = serializedProject
@@ -399,7 +398,7 @@ export default function App() {
     return () => {
       window.clearTimeout(timeoutId)
     }
-  }, [project])
+  }, [project, storage])
 
   const setProjectDirect = (nextProject: VNProject) => {
     projectRef.current = nextProject
@@ -494,6 +493,13 @@ export default function App() {
 
   const [editorSession, setEditorSession] = useState(0)
   const replaceProjectState = (nextProject: VNProject, saveMessage: string) => {
+    const wasBlocked = storage.blocked
+    if (wasBlocked && !storage.replaceAfterConfirmation(nextProject)) {
+      setSaveStatus("error")
+      setSaveStatusText("替换失败：无法读取或写入本地存储，原数据保护仍然有效。")
+      return
+    }
+    setRecovery(null)
     saveEditorUiState({ collapsedOutlineIds: [], activeLineId: nextProject.lines[0]?.id ?? null })
     setEditorSession((session) => session + 1)
     pendingEditSnapshotRef.current = null
@@ -507,10 +513,10 @@ export default function App() {
     setLineRangeSelection(firstLineId ? { anchorLineId: firstLineId, focusLineId: firstLineId } : null)
     setIsTextEditing(false)
     autosaveSuspendedSnapshotRef.current = null
-    lastPersistedSnapshotRef.current = null
+    lastPersistedSnapshotRef.current = wasBlocked ? JSON.stringify(nextProject) : null
     setSearchStatusText("")
-    setSaveStatus("saving")
-    setSaveStatusText(saveMessage)
+    setSaveStatus(wasBlocked ? "saved" : "saving")
+    setSaveStatusText(wasBlocked ? "已替换并保存本地项目" : saveMessage)
   }
 
   const focusSearchMatch = (match: SearchMatch | null) => {
@@ -902,7 +908,7 @@ export default function App() {
   }
 
   const handleImportProjectFile = async (file: File) => {
-    const confirmed = window.confirm("导入项目会替换当前内容。确定继续吗？")
+    const confirmed = window.confirm(storage.blocked ? "导入将替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "导入项目会替换当前内容。确定继续吗？")
 
     if (!confirmed) {
       return
@@ -942,7 +948,7 @@ export default function App() {
 
   const handleCreateBlankProject = () => {
     const confirmed = window.confirm(
-      "这会替换当前编辑内容。请确认已经导出项目文件。确定新建空白项目吗？"
+      storage.blocked ? "这会以空白项目替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "这会替换当前编辑内容。请确认已经导出项目文件。确定新建空白项目吗？"
     )
 
     if (!confirmed) {
@@ -954,7 +960,7 @@ export default function App() {
 
   const handleResetToDefaultProject = () => {
     const confirmed = window.confirm(
-      "这会替换当前编辑内容。请确认已经导出项目文件。确定重置为示例项目吗？"
+      storage.blocked ? "这会以示例项目替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "这会替换当前编辑内容。请确认已经导出项目文件。确定重置为示例项目吗？"
     )
 
     if (!confirmed) {
@@ -966,7 +972,7 @@ export default function App() {
   }
 
   const handleClearLocalProject = () => {
-    const didClear = clearLocalProject()
+    const didClear = storage.clear()
 
     if (!didClear) {
       setSaveStatus("error")
@@ -1182,7 +1188,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.defaultPrevented) return
+      if (storage.blocked || event.isComposing || event.defaultPrevented) return
       const isShortcutPressed = event.ctrlKey || event.metaKey
       const targetIsEditable = isEditableElement(event.target)
       const shortcutKey = event.key.toLowerCase()
@@ -1256,6 +1262,15 @@ export default function App() {
       window.removeEventListener("keydown", handleKeyDown)
     }
   }, [project.lines, searchMatches.length])
+
+  if (recovery) return <RecoveryPanel recovery={recovery} statusText={saveStatusText}
+    onBackup={() => {
+      if (recovery.kind !== "invalid") return
+      const started = downloadRecoveryBackup(recovery.raw)
+      setSaveStatus(started ? "idle" : "error")
+      setSaveStatusText(started ? "已发起原始数据下载，请确认文件已保存。" : "备份下载失败，原始数据仍受保护，请重试。")
+    }}
+    onCreate={handleCreateBlankProject} onReset={handleResetToDefaultProject} onImport={handleImportProjectFile} />
 
   return (
     <div className={`app-shell ${isOutlineCollapsed ? "is-outline-collapsed" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>

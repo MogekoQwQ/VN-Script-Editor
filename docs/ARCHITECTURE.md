@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。业务基准为 9bb0841，2026-12-10 审阅；本轮仅重组文档，未修改业务。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1 已更新恢复与写入边界，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -29,7 +29,7 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - [LineEditor.tsx](../src/components/LineEditor.tsx)：展示文本/单字段 input 或 textarea、speaker 补全、按键与 blur；memo 比较器忽略多数回调，新增闭包依赖需检查陈旧回调风险。
 - overscan 10，编辑行通过 rangeExtractor 保留，避免离屏卸载编辑控件。当前 `visibleLines` 变化会重建 `getItemKey` 和可见索引，包括普通正文输入。
 - [rowHeight.ts](../src/utils/rowHeight.ts) 逐字估算未测行；虚拟器 ResizeObserver 实测挂载行。[textareaLayout.ts](../src/utils/textareaLayout.ts) 用共享帧/宽度观察调整活动 textarea，高度变化不反复触发自身。
-- [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。说话人展示目前仍可折行；展示/编辑正文几何未完成真实验证。
+- [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。说话人展示目前仍可折行；V1 已实测长名称切入 input 会减小行高，正文两态亦有尺寸差异；完整几何/回退验收见 TESTING。
 - [useScrollbarDrag.ts](../src/hooks/useScrollbarDrag.ts) 在原生滚动条拖动时冻结表面高度、暂停程序补偿，释放按行 ID/偏移恢复并保持贴底；不是关闭真实测高。
 - 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 每次扩选构造集合，App 焦点校正也扫描全文。
 - `typewriterMode` 居中依赖 activeLineId 和 visibleIndexes，因此普通输入可重复触发；主动 reveal 与历史恢复可能展开折叠，目标尚未满足。
@@ -47,12 +47,15 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 
 ## 5. 持久化、迁移与输出
 
-- 项目 localStorage 键：`vn-script-editor-current-project`；UI 键：`vn-script-editor-ui-state`。[projectStorage.ts](../src/utils/projectStorage.ts) 当前坏 JSON 会删除原槽；App 校验失败也清除并回退示例，后续可覆盖。
-- 当前 App 保存 effect 每次项目变化即 JSON 序列化，再防抖 700ms；无最大等待、项目 pagehide 补写或多窗口保护。项目下载会复用 saved 状态，可能掩盖自动保存失败。
-- [projectValidation.ts](../src/utils/projectValidation.ts) 校验宽松；[projectMigration.ts](../src/utils/projectMigration.ts) 补默认、规范旧角色值、限数字，但不去重 ID、不拒绝未来版本，空角色导出 ID 补非空默认。角色字典存在继承属性边界。
+- 项目 localStorage 键：`vn-script-editor-current-project`；UI 键：`vn-script-editor-ui-state`。[projectStorage.ts](../src/utils/projectStorage.ts) 的 readLocalProject 返回 missing/valid/invalid（原文及原因）/unavailable，不执行删除；显式 version 仅接受 1 或缺省旧格式。App.loadInitialProjectState 仍复用现有校验/迁移，不扩大为 D1 完整校验。
+- S1：每个 App 创建一个 createProjectStorage，invalid/unavailable 初始关闭写入闸门；save/clear 均检查闸门。恢复失败只渲染 [RecoveryPanel](../src/components/RecoveryPanel.tsx)，不挂载 Editor/RightPanel；全局项目快捷键也被阻断。内存初始化占位不作为可编辑项目或保存源。UI 偏好存储独立于项目槽。
+- S1：新建/重置/导入的确认文案明确替换受保护原文；在恢复阻断时，候选校验成功后 replaceProjectState 经 replaceAfterConfirmation 重读可访问性并实际写入，成功才开放闸门、清理历史并切项目；失败保持保护。普通无数据/合法恢复及正常项目切换仍沿原流程。
+- [recoveryBackup.ts](../src/utils/recoveryBackup.ts) 将捕获原文作为 text/plain 下载，异常返回 false；界面仅报告“已发起下载”，不承诺磁盘已保存。不可读时无备份按钮，可刷新重试。
+- 当前 App 保存 effect 在闸门开放后每次项目变化即 JSON 序列化，再防抖 700ms；无最大等待、项目 pagehide 补写或多窗口保护。项目下载会复用 saved 状态，可能掩盖自动保存失败。
+- [projectValidation.ts](../src/utils/projectValidation.ts) 校验宽松；[projectMigration.ts](../src/utils/projectMigration.ts) 补默认、规范旧角色值、限数字，但不去重 ID；S1 恢复/导入边界会拒绝显式非 1 版本，但迁移器自身不负责版本判断；空角色导出 ID 补非空默认。角色字典存在继承属性边界。
 - [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目替换 key 重建 Editor/Outline，但未统一清理全部工具草稿/异步请求。
 - [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，当前跳过 `#endmenu`。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。
-- `handleClearLocalProject` 和 props 链没有 UI 入口；`clearLocalProject` 仍被初始化失败调用，不能不看调用关系就整体删除。
+- `handleClearLocalProject` 和 props 链没有 UI 入口；初始化失败不再调用删除；遗留 callback 仅调用受闸门保护的 storage.clear，独立清理见 C1。
 - [vite.config.ts](../vite.config.ts) 统一 Pages base/PWA 路径；[deploy-pages.yml](../.github/workflows/deploy-pages.yml) 对 main push 构建部署。根目录生成的 vite.config.js/d.ts、tsbuildinfo、dist 已忽略，不是另一套业务源代码。
 
 ## 6. 模块依赖与修改边界

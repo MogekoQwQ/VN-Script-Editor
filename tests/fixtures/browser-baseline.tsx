@@ -16,6 +16,21 @@ output.style.margin = "4px"
 let commits = 0
 let renderMs = 0
 let lastInput: unknown = null
+let projectWriteAttempts = 0
+// Fault injection is confined to this isolated test page, before App mounts.
+const nativeGet = Storage.prototype.getItem
+const nativeSet = Storage.prototype.setItem
+const fault = sessionStorage.getItem("baseline-storage-fault")
+Storage.prototype.getItem = function(key) {
+  if (this === localStorage && key === STORAGE_KEY && fault === "read") throw Error("test read failure")
+  return nativeGet.call(this, key)
+}
+Storage.prototype.setItem = function(key, value) {
+  if (this === localStorage && key === STORAGE_KEY) projectWriteAttempts++
+  if (this === localStorage && key === STORAGE_KEY && fault === "write") throw Error("test write failure")
+  return nativeSet.call(this, key, value)
+}
+if (fault === "backup") URL.createObjectURL = () => { throw Error("test backup failure") }
 function report() {
   const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-script-line-id]"))
   output.textContent = JSON.stringify({
@@ -23,6 +38,10 @@ function report() {
     mountedRows: rows.length,
     editorControls: document.querySelectorAll(".line-editor input,.line-editor textarea").length,
     commits, renderMs: Math.round(renderMs * 100) / 100, lastInput,
+    storage: (() => {
+      const raw = nativeGet.call(localStorage, STORAGE_KEY)
+      return { fault, projectWriteAttempts, raw: raw && raw.length > 1000 ? `${raw.length} chars` : raw }
+    })(),
     rows: rows.slice(0, 12).map(row => {
       const r = row.getBoundingClientRect()
       const text = row.querySelector<HTMLElement>(".line-content-field")!
@@ -39,9 +58,33 @@ function button(label: string, action: () => void, preserveFocus = false) {
   el.onclick = action
   controls.append(el)
 }
+button("隐藏测量栏", () => { controls.hidden = true })
 button("载入万行样本", () => { localStorage.setItem(STORAGE_KEY, JSON.stringify(createRepresentativeLongProject())); location.reload() })
 button("读取 DOM 基线", report, true)
 button("清零测量", () => { commits = 0; renderMs = 0; lastInput = null; report() }, true)
+function seed(raw: string | null, fault = "") {
+  sessionStorage.setItem("baseline-storage-fault", fault)
+  if (raw === null) localStorage.removeItem(STORAGE_KEY)
+  else nativeSet.call(localStorage, STORAGE_KEY, raw)
+  location.reload()
+}
+button("测试损坏 JSON", () => seed('{损坏原文\\n😀'))
+button("测试错误模型", () => seed('{"lines":"bad"}'))
+button("测试未来版本", () => seed('{"version":999,"lines":[]}'))
+button("测试读取失败", () => seed('{读取不可用原文}', "read"))
+button("测试替换写入失败", () => seed('{写入失败原文}', "write"))
+button("测试备份失败", () => seed('{备份失败原文}', "backup"))
+button("测试无保存数据", () => seed(null))
+function chooseFile(raw: string) {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const data = new DataTransfer()
+  data.items.add(new File([raw], "isolated.vns", { type: "application/json" }))
+  input.files = data.files
+  input.dispatchEvent(new Event("change", { bubbles: true }))
+}
+button("测试合法导入文件", () => chooseFile(JSON.stringify(createRepresentativeLongProject())))
+button("测试无效导入文件", () => chooseFile('{"lines":"bad"}'))
+button("测试未来导入文件", () => chooseFile('{"version":999,"lines":[]}'))
 controls.append(output)
 document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return
