@@ -71,8 +71,8 @@ function parseRenpyString(source: string, startIndex: number) {
     const character = source[index]
     if (character === "\\") {
       const next = source[index + 1]
-      if (next === '"' || next === "\\") {
-        value += next
+      if (next === '"' || next === "\\" || next === "n") {
+        value += next === "n" ? "\n" : next
         index += 2
         continue
       }
@@ -127,6 +127,11 @@ function parseChineseColonLine(line: string): ParsedLine | null {
   }
 }
 
+// Explicit quoted/token dialogue is not subject to the Chinese-colon heuristic length cap.
+function isValidRenpySpeaker(value: string) {
+  return value.trim().length > 0 && !/[\r\n]/.test(value)
+}
+
 function parseRenpyLine(line: string): ParsedLine | null {
   const narration = parseRenpyString(line, 0)
   if (narration && narration.endIndex === line.length) {
@@ -138,7 +143,7 @@ function parseRenpyLine(line: string): ParsedLine | null {
     if (!speakerString || !/^[\t ]+/.test(line.slice(speakerString.endIndex))) return null
     const contentStart = speakerString.endIndex + line.slice(speakerString.endIndex).match(/^[\t ]+/)?.[0].length!
     const contentString = parseRenpyString(line, contentStart)
-    if (!contentString || contentString.endIndex !== line.length || !isValidCandidateSpeaker(speakerString.value)) return null
+    if (!contentString || contentString.endIndex !== line.length || !isValidRenpySpeaker(speakerString.value)) return null
     return {
       line: createScriptLine(speakerString.value, contentString.value),
       originalText: line,
@@ -149,7 +154,7 @@ function parseRenpyLine(line: string): ParsedLine | null {
   }
 
   const bareMatch = line.match(/^([^\s"]+)[\t ]+/u)
-  if (!bareMatch || !isValidCandidateSpeaker(bareMatch[1])) return null
+  if (!bareMatch || !isValidRenpySpeaker(bareMatch[1])) return null
   const contentString = parseRenpyString(line, bareMatch[0].length)
   if (!contentString || contentString.endIndex !== line.length) return null
   return {

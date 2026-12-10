@@ -377,3 +377,5 @@ E1 基准 8acd9bf + E1 工作树：三个相关逻辑测试及应用 noEmit 通�
 U1 基准 5d38f32 + U1 工作树（另有临时文件规则提交 f7d84cf）：plainTextBranch/plainTextPanel/panelHeadings 三文件、应用 noEmit 通过。相同 Chromium 隔离源：输入两角色草稿并取消兰候选，收起后 textarea 数量为0，展开后原文及取消状态保留；新建项目后草稿为空。解析/规则在会话 hook 持有，不在隐藏面板挂载输入框，不将草稿写入项目。
 
 Q1 基准 a9633b3 + Q1 工作树：search/searchHighlights/editorUi/characterSync/historyScope 五文件及应用 noEmit 通过，覆盖四组合、原文 UTF-16 偏移、emoji/组合字符、字面元字符/$、完整字段尾随换行、偏好校验及角色归并 undo/redo。相同隔离 Chromium 环境：说话人完整且敏感查询“兰”计数2，全部替换后目标兰恩资料 lane 保留；正文 undo 恢复兰的空默认 ID。Lane 查询敏感为1、不敏感为2；正文“İ ABC 😀abc”查询 abc 为2，单次替换为字面 $& 后得到“İ $& 😀abc”，导航与剩余高亮正确，面板局部视觉已检查。非敏感 Unicode 使用简单大小写折叠（İ 不等于 i、Σ/ς/σ 等价），不承诺语言区域化/组合规范化。系统 IME 仍未人工验收，未运行无关完整回归或生产构建。
+
+X1 基准 ce66394 + X1 工作树：`npm run test -- renpyRoundTrip plainText characterExportId` 四文件及应用 noEmit 通过。新增 4 类说话人×7 类正文的导出/解析/再次导出断言，覆盖长引号名称、引号内空白、Unicode、实际/字面换行、连续斜杠、未知转义及无效语句回退。只改变纯解析逻辑，复用 U1 的面板插入界面验证，未重复浏览器/PWA/打印等无关专项；没有把纯逻辑往返描述为实际 Ren’Py 引擎执行。
