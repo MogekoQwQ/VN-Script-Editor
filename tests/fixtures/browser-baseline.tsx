@@ -76,6 +76,10 @@ function report() {
     mountedRows: rows.length,
     editorControls: document.querySelectorAll(".line-editor input,.line-editor textarea").length,
     pendingOperations: { files: pendingFiles.map(item => item.name), paste: pendingClipboard.map(item => item.label) },
+    scrollTop: document.querySelector<HTMLElement>(".editor-scroll-area")?.scrollTop,
+    rangeSelection: { dragging: Boolean(document.querySelector(".panel-editor.is-range-dragging")),
+      summary: document.querySelector(".batch-toolbar-summary")?.textContent,
+      focus: document.querySelector<HTMLElement>(".virtual-script-row.is-active")?.dataset.virtualLineId },
     work, commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, lineArraySerializations, writes, lifecycle, inputs,
     focus: document.activeElement?.getAttribute("aria-label"),
     storage: (() => {
@@ -230,6 +234,37 @@ button("H1 载入折叠样本", () => seed(JSON.stringify({
   lines: [{ id: "hist_h", speaker: "#1", content: "历史章节" },
     { id: "hist_a", speaker: "兰", content: "原文 A" }, { id: "hist_b", speaker: "兰恩", content: "原文 B" }]
 })))
+button("G2 载入折叠范围样本", () => seed(JSON.stringify({
+  ...r1Project, title: "G2 隐藏范围验收",
+  lines: [{ id: "g2_h", speaker: "#1", content: "第一章" }, { id: "g2_a", speaker: "兰", content: "隐藏 A" },
+    { id: "g2_b", speaker: "兰恩", content: "隐藏 B" }, { id: "g2_next", speaker: "#1", content: "第二章" },
+    { id: "g2_c", speaker: "兰", content: "范围终点" }]
+})))
+// Deterministic DOM pointer gestures exercise actual React/virtual-scroll handlers.
+// These supplement, rather than impersonate, native mouse and system-window checks.
+const dragPointerId = 73041
+let dragX = 0
+function rangeGesture(direction: "up" | "down") {
+  const host = document.querySelector<HTMLElement>(".editor-scroll-area")!
+  const area = host.getBoundingClientRect()
+  const rows = Array.from(host.querySelectorAll<HTMLElement>("[data-virtual-line-id]"))
+    .filter(row => { const rect = row.getBoundingClientRect(); return rect.bottom > area.top + 20 && rect.top < area.bottom - 20 })
+  const row = direction === "down" ? rows[0] : rows[rows.length - 1]
+  const gutter = row?.querySelector<HTMLButtonElement>(".line-gutter")
+  if (!gutter) return
+  const rect = gutter.getBoundingClientRect()
+  dragX = rect.x + rect.width / 2
+  gutter.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, buttons: 1, pointerId: dragPointerId, isPrimary: true,
+    clientX: dragX, clientY: Math.max(area.top + 10, Math.min(area.bottom - 10, rect.y + 8)) }))
+  window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, buttons: 1, pointerId: dragPointerId,
+    clientX: dragX, clientY: direction === "down" ? area.bottom - 3 : area.top + 3 }))
+}
+button("G2 向下持续拖选", () => rangeGesture("down"), true)
+button("G2 向上持续拖选", () => rangeGesture("up"), true)
+button("G2 松开拖选", () => window.dispatchEvent(new PointerEvent("pointerup", { pointerId: dragPointerId })), true)
+button("G2 取消拖选", () => window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: dragPointerId })), true)
+button("G2 拖出窗口", () => window.dispatchEvent(new PointerEvent("pointerout", { pointerId: dragPointerId, relatedTarget: null, clientX: -2, clientY: 250 })), true)
+button("G2 模拟失焦", () => window.dispatchEvent(new Event("blur")), true)
 controls.append(output)
 document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return

@@ -1,3 +1,5 @@
+import { useLineRangeDrag } from "../hooks/useLineRangeDrag"
+import { containsLine, hiddenBlocksInBounds, resolveLineBounds } from "../utils/lineRange"
 import { useWritingScroll } from "../hooks/useWritingScroll"
 import type { DocumentOrder } from "../utils/documentIndex"
 import { visibleHistoryTarget } from "../utils/history"
@@ -81,8 +83,6 @@ export function Editor(props: EditorProps) {
   const [geometry, setGeometry] = useState({ width: 600, offset: 0, viewportWidth: 1280 })
   const completedScrollRequest = useRef<string | null>(null)
   const completedFocusRequest = useRef<string | null>(null)
-  const [isRangeDragging, setIsRangeDragging] = useState(false)
-  const lastDraggedLineIdRef = useRef<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [foldNotice, setFoldNotice] = useState("")
   useEffect(() => { setFoldNotice("") }, [lines, lineRangeSelection, editingTarget])
@@ -273,9 +273,12 @@ export function Editor(props: EditorProps) {
     const index = order.indexById.get(lineId) ?? -1
     setCollapsed((previous) => revealLineIndices(structure.blocks, previous, [index]))
   }
+  const selectionBounds = useMemo(() => resolveLineBounds(order.indexById, lineRangeSelection), [order, lineRangeSelection])
   props.rangeVisibilityGuard.current = () => {
-    if (![...lineIdsInRange].some((id) => hidden.has(id))) { setFoldNotice(""); return true }
-    setCollapsed((previous) => revealLineIndices(structure.blocks, previous, lines.flatMap((line, index) => lineIdsInRange.has(line.id) ? [index] : [])))
+    const overlapping = hiddenBlocksInBounds(structure.blocks, collapsed, selectionBounds)
+    if (!overlapping.length) { setFoldNotice(""); return true }
+    const revealIds = new Set(overlapping.map(block => block.id))
+    setCollapsed(previous => new Set([...previous].filter(id => !revealIds.has(id))))
     setFoldNotice("已展开选区内的隐藏内容，请确认范围后再次操作。")
     return false
   }
@@ -283,18 +286,24 @@ export function Editor(props: EditorProps) {
     const valid = new Set(structure.blocks.filter((block) => block.complete).map((block) => block.id))
     setCollapsed((previous) => [...previous].every((id) => valid.has(id)) ? previous : new Set([...previous].filter((id) => valid.has(id))))
   }, [structure.blocks])
-  const lineIdsInRange = useMemo(() => {
-    if (!lineRangeSelection) return new Set<string>()
-    const anchor = order.indexById.get(lineRangeSelection.anchorLineId) ?? -1
-    const focus = order.indexById.get(lineRangeSelection.focusLineId) ?? -1
-    if (anchor < 0 || focus < 0) return new Set<string>()
-    const [start, end] = anchor < focus ? [anchor, focus] : [focus, anchor]
-    return new Set(lines.slice(start, end + 1).map((line) => line.id))
-  }, [lineRangeSelection, order])
   const activeSpeakers = useMemo(() => Object.keys(characters), [characters])
-  const speakerOptionsKey = JSON.stringify(activeSpeakers.map((name) => [name, lookupCharacter(characters, name)?.id ?? ""]))
+  const speakerOptionsKey = useMemo(() => JSON.stringify(activeSpeakers.map((name) => [name, lookupCharacter(characters, name)?.id ?? ""])), [activeSpeakers, characters])
   // Dialogue edits must not invalidate the suggestions passed to every row.
   const speakerOptions = useMemo(() => buildCharacterSuggestions(activeSpeakers, characters, ""), [speakerOptionsKey])
+
+  const rangeDrag = useLineRangeDrag({
+    scroll: scrollElementRef,
+    begin: (id, extend) => {
+      pauseForUserScroll()
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      setEditingTarget(null)
+      onBeginRangeSelection(id, extend)
+    },
+    extend: onExtendRangeSelection,
+    changed: active => { writingScroll.selection(active); props.onRangeDragChange(active) }
+  })
+  const isRangeDragging = rangeDrag.dragging
+  useLayoutEffect(() => { rangeDrag.stop() }, [order, scrollRequest?.requestKey, focusRequest?.requestKey])
 
   useEffect(() => {
     if (!typewriterMode || !activeLineId || isRangeDragging) return
@@ -330,43 +339,6 @@ export function Editor(props: EditorProps) {
     writingScroll.activate(focusRequest.lineId, input)
   }, [focusRequest, hidden, visibleIndexes, editingTarget, virtualRows])
 
-  useEffect(() => {
-    if (!isRangeDragging) return
-    const handleMove = (event: PointerEvent) => {
-      event.preventDefault()
-      const lineElement = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-script-line-id]")
-      const lineId = lineElement?.dataset.scriptLineId
-      if (!lineId || lineId === lastDraggedLineIdRef.current) return
-      lastDraggedLineIdRef.current = lineId
-      onExtendRangeSelection(lineId)
-    }
-    const endDrag = () => { writingScroll.selection(false); setIsRangeDragging(false); props.onRangeDragChange(false) }
-    window.addEventListener("pointermove", handleMove, { passive: false })
-    window.addEventListener("pointerup", endDrag, { once: true })
-    window.addEventListener("pointercancel", endDrag, { once: true })
-    window.addEventListener("blur", endDrag)
-    return () => {
-      window.removeEventListener("pointermove", handleMove)
-      window.removeEventListener("pointerup", endDrag)
-      window.removeEventListener("pointercancel", endDrag)
-      window.removeEventListener("blur", endDrag)
-    }
-  }, [isRangeDragging, onExtendRangeSelection])
-  useEffect(() => () => props.onRangeDragChange(false), [props.onRangeDragChange])
-
-  const handleGutterPointerDown = (lineId: string, event: React.PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    ;(document.activeElement as HTMLElement | null)?.blur()
-    setEditingTarget(null)
-    onBeginRangeSelection(lineId, event.shiftKey)
-    lastDraggedLineIdRef.current = lineId
-    writingScroll.selection(true)
-    completedScrollRequest.current = scrollRequest?.requestKey ?? null
-    completedFocusRequest.current = focusRequest?.requestKey ?? null
-    setIsRangeDragging(true)
-    props.onRangeDragChange(true)
-  }
 
   const handleSwitchTextField = (lineId: string, currentField: FocusField) => {
     ;(document.activeElement as HTMLElement | null)?.blur()
@@ -376,7 +348,7 @@ export function Editor(props: EditorProps) {
   return (
     <main className={`panel panel-editor ${isRangeDragging ? "is-range-dragging" : ""}`.trim()}>
       <div className="panel-header"><h2>{"\u811a\u672c\u7f16\u8f91\u533a"}</h2></div>
-      <BatchToolbar readOnly={props.readOnly} hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
+      <BatchToolbar readOnly={props.readOnly} hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={selectionBounds?.count ?? 0} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
       <div className="editor-scroll-area" ref={scrollElementRef} onInputCapture={writingScroll.input}
         onKeyUpCapture={event => { if ((event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) writingScroll.input() }}
@@ -390,15 +362,15 @@ export function Editor(props: EditorProps) {
           const normalizedSpeaker = line.speaker.trim()
           const profile = lookupCharacter(characters, normalizedSpeaker)
           const speakerColor = isCharacterSpeakerName(normalizedSpeaker) ? resolveCharacterColor(profile?.color ?? DEFAULT_CHARACTER_COLOR) : undefined
-          return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className={`virtual-script-row${activeLineId === line.id ? " is-active" : ""}${lineIdsInRange.has(line.id) ? " is-range-selected" : ""}`} style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
+          return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className={`virtual-script-row${activeLineId === line.id ? " is-active" : ""}${containsLine(selectionBounds, order.indexById.get(line.id)!) ? " is-range-selected" : ""}`} style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
             <LineEditor readOnly={props.readOnly} line={line} editingField={!props.readOnly && editingTarget?.lineId === line.id ? editingTarget.field : null} onRequestEdit={requestEdit} speakerColor={speakerColor} speakerOptions={speakerOptions}
             readingWrapChars={readingWrapChars} editorFontSize={editorFontSize}
             onSpeakerChange={onSpeakerChange} onSpeakerCommit={onSpeakerCommit} onContentChange={onContentChange}
             onBeginTextEdit={onBeginTextEdit} onEndTextEdit={handleEndTextEdit} onTextEditFocus={onTextEditFocus}
-            onBlankLineClick={(lineId) => { setEditingTarget(null); onBlankLineClick(lineId); writingScroll.activate(lineId, undefined, true) }} onGutterPointerDown={handleGutterPointerDown}
+            onBlankLineClick={(lineId) => { setEditingTarget(null); onBlankLineClick(lineId); writingScroll.activate(lineId, undefined, true) }} onGutterPointerDown={rangeDrag.start}
             isActive={activeLineId === line.id} searchMatches={matchesByLine.get(line.id) ?? NO_SEARCH_MATCHES}
             isDimmed={typewriterMode && activeLineId !== null && activeLineId !== line.id}
-            isRangeSelected={lineIdsInRange.has(line.id)}
+            isRangeSelected={containsLine(selectionBounds, order.indexById.get(line.id)!)}
             foldable={Boolean(block)} collapsed={collapsed.has(line.id)}
             foldSummary={block?.kind === "menu" && collapsed.has(line.id) ? `${block.options.length} 个选项` : undefined}
             onToggleFold={handleToggleFold}

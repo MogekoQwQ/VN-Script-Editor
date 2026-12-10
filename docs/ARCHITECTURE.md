@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。更新至 2026-12-11：阶段 1～5 及 G1 已落地；具体差距和待验证事项见 [ROADMAP](./ROADMAP.md)。需求见 [SPEC](./SPEC.md)，测试方法/证据见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。更新至 2026-12-11：阶段 1～6 已落地；具体差距和待验证事项见 [ROADMAP](./ROADMAP.md)。需求见 [SPEC](./SPEC.md)，测试方法/证据见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -31,15 +31,17 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - [rowHeight.ts](../src/utils/rowHeight.ts) 按不可变行 WeakMap 与字号/宽度/阅读宽度缓存逐字估算（每行只留一个排版变体）；公共 measureElement/ResizeObserver 实测挂载行，保留分数高度，不使用库默认整数舍入。变更行经公开 resizeItem 更新离屏尺寸；隐藏变更留在 pending 集合直到展开，删除则清理。全局排版调用 measure 清缓存，保留最近可见行/偏移，并在最多四个 rAF 内按实测校正；滚轮/触摸/点击/编辑区按键取消，卸载取消待执行帧。[textareaLayout.ts](../src/utils/textareaLayout.ts) 现代 Chromium 由 field-sizing:content 直接按原生排版自适应，避免整数 scrollHeight 引起分数行盒差异；不支持时才用共享帧/宽度观察调整活动 textarea。
 - [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。speaker 展示单行省略/title 与 input 同高；正文两态边框/最小高度一致，仅尾随换行补占位。L1 矩阵已验证，范围/限制见 TESTING。
 - [useScrollbarDrag.ts](../src/hooks/useScrollbarDrag.ts) 在原生滚动条拖动时冻结表面高度、暂停程序补偿，释放按行 ID/偏移恢复并保持贴底；不是关闭真实测高。
-- 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 仍在范围/顺序变化时构造集合，使用共享索引解析端点；普通输入不重建。App 焦点合法性复用共享 Map，避免每次构造全文 Set；G2 仍负责后续范围端点模型。
+- 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。[lineRange.ts](../src/utils/lineRange.ts) 按共享顺序 Map 解析 start/end/count，可见行直接按原文索引判断选中，不创建范围 ID 集；隐藏操作只在提交时按完整折叠块区间求交，展开后提示再次操作。App 焦点及选区统计复用共享 Map；拖选期间不计算范围统计。正文行复制/删除等实际事务仍枚举完整选区。
 - [useWritingScroll.ts](../src/hooks/useWritingScroll.ts) 管理暂停/拖选及单帧文末最小可见检查；只在主动编辑/模式开启时进行打字机定位，不观察普通 active/索引更新居中。任意光标位置由 Chromium 原生跟随；文末按实际字段行盒补可见余量，不建立文字镜像。手动滚动取消虚拟器请求及 F1 布局校正，输入恢复跟随；超高行点击不居中到远离光标的位置。导航用 center，历史用 auto 并定位可见祖先，同 ID 历史恢复也可请求最小定位。
-- [lineOperations.ts](../src/utils/lineOperations.ts) 解析完整范围、复制插入时生成新 ID；[clipboard.ts](../src/utils/clipboard.ts) 提供结构行/系统纯文本校验与原生读写。App 在读取前捕获粘贴目标，并按 A1 检查会话/请求及目标有效性；没有边缘自动滚动。
+- [lineOperations.ts](../src/utils/lineOperations.ts) 解析完整范围、复制插入时生成新 ID；[clipboard.ts](../src/utils/clipboard.ts) 提供结构行/系统纯文本校验与原生读写。App 在读取前捕获粘贴目标，并按 A1 检查会话/请求及目标有效性；[useLineRangeDrag.ts](../src/hooks/useLineRangeDrag.ts) 连接 DOM 指针/窗口生命周期，[rangeDrag.ts](../src/utils/rangeDrag.ts) 管理单 rAF 边缘循环、指针身份、最新端点及结束；一帧最多一次命中/滚动，抬起另补尚未处理的最终端点。命中仅访问挂载行，靠近上下边缘逐渐加速（当前最大1200px/s，帧间隔限制32ms），到边界停止空转。
+
+- G2 的拖选监听以稳定 controller 安装一次，通过 ref 读取最新回调；不会因父组件重渲染误发结束。pointerup/cancel、Escape 等非修饰键、pointerout 离开文档（忽略已卸载虚拟节点）、blur、hidden/pagehide/freeze、resize、导航/顺序变化及卸载停止并取消帧；窗口原生方法通过适配回调调用。writingScroll.selection 明确暂停写作居中及布局校正，结束后仍等主动编辑恢复。
 
 ## 4. 结构、角色、查找与面板
 
 - [documentIndex.ts](../src/utils/documentIndex.ts) 的 DocumentIndex 是 App 会话内派生缓存，不写正文：比较不可变行引用，按 ID 顺序稳定共享 Map；行投影 WeakMap 记录结构标记/是否非空。顺序或结构类型变化重新解析；Menu 范围相关的空/非空变化及 Option 空文字更新诊断；块几何相同则复用 blocks。普通非空正文输入不重建结构或目录。目录树仅在结构/标题、Menu/Option 文字变化时重建。
 - [scriptStructure.ts](../src/utils/scriptStructure.ts) 保留全量解析器作为实际导出校验及增量结果的测试对照；[outline.ts](../src/utils/outline.ts) 构建目录树，Outline 消费共享树并协调默认折叠。ExportPanel 复用共享诊断，不在普通编辑时再次扫描正文；实际点击 Ren’Py 输出仍重新校验最新正文。
-- [editorWork.ts](../src/utils/editorWork.ts) 提供可选计数订阅，隔离夹具记录结构解析/目录/顺序索引、估算查找/实际估算/DOM 测高次数。生产无订阅、不保留样本或启动计时器；不作为数据或布局来源。
+- [editorWork.ts](../src/utils/editorWork.ts) 提供可选计数订阅，隔离夹具记录结构解析/目录/顺序索引、估算查找/实际估算/DOM 测高及拖选帧/命中次数。生产无订阅、不保留样本或启动计时器；不作为数据或布局来源。
 - [characterSync.ts](../src/utils/characterSync.ts) 的 `synchronizeProjectCharacters` 是完成操作后的统一同步器：speaker trim，按完整 lines 创建/保留/清理资料，清除无效排序引用并追加新角色；保留未变化行、资料、设置和项目引用，不改变 content。`finalizePendingEdit`、`commitProject`、speaker 提交、D1 迁移、历史恢复及保存快照复用。只在完成操作/实际保存时扫描；活动输入不逐字同步。
 - App 角色列表与 Editor 补全读取该完成操作投影的角色键，活动 speaker 中间字符串不更换资料行/候选。正文仍以最新完整 lines 为权威，角色表不能反向改写正文。`characters.ts` 保留安全字典查询、名称引用及候选/排序工具。
 - `renameProjectCharacter` 只在主动全局改名时迁移资料及排序，批量替换行 speaker；重名/无效名称原样返回并由角色行内反馈。Enter 统一 blur 提交，composition/229 不提前提交；冲突提示引导使用说话人范围、完整匹配、区分大小写及全部替换。普通单行修改、复制/纯文本插入及查找替换经同步器创建/清理，不迁移源资料；纯文本 ID hint 使用安全规范化名称键，仅补新角色。

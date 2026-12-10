@@ -247,9 +247,9 @@ export default function App() {
   const statistics = useMemo(() => statisticsIndex.update(project.lines), [statisticsIndex, project.lines])
   const rangeStats = useMemo(() => {
     if (isRangeDragging) return null
-    const range = getStatisticsRange(project.lines, lineRangeSelection)
+    const range = getStatisticsRange(project.lines, lineRangeSelection, documentView.order.indexById)
     return range ? { label: range.label, stats: statisticsIndex.range(range.start, range.end) } : null
-  }, [statistics, lineRangeSelection, isRangeDragging, statisticsIndex])
+  }, [statistics, documentView.order, lineRangeSelection, isRangeDragging, statisticsIndex])
   const orderedActiveSpeakers = useMemo(
     () => resolveCharacterDisplayOrder(activeSpeakers, project.settings.characterOrder),
     [activeSpeakers, project.settings.characterOrder]

@@ -1,3 +1,4 @@
+import { resolveLineBounds } from "./lineRange"
 import type { ScriptLine, VNProject } from "../types"
 import type { LineRangeSelection } from "./lineOperations"
 import { isNarrationSpeaker, isRoleSpeaker } from "./lineTypes"
@@ -95,7 +96,11 @@ export class ProjectStatsIndex {
   }
 }
 
-export function getStatisticsRange(lines: ScriptLine[], selection: LineRangeSelection | null) {
+export function getStatisticsRange(lines: ScriptLine[], selection: LineRangeSelection | null, indexes?: ReadonlyMap<string, number>) {
+  if (indexes) {
+    const bounds = resolveLineBounds(indexes, selection)
+    return bounds && bounds.count > 1 ? { start: bounds.start, end: bounds.end, label: "选区统计" } : null
+  }
   if (!selection) return null
   const anchor = lines.findIndex((line) => line.id === selection.anchorLineId)
   const focus = lines.findIndex((line) => line.id === selection.focusLineId)

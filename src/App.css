@@ -481,6 +481,8 @@ code {
 .outline-toggle { flex: 0 0 16px; width: 16px; padding: 0; border: 0; background: transparent; color: #777; font-size: 12px; }
 .outline-tree-row.is-active { box-shadow: inset 2px 0 #a0a0a0; }
 
+.line-gutter { touch-action: none; }
+
 .line-gutter::before {
   width: 2px;
   height: 1.15rem;

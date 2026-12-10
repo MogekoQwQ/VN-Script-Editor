@@ -43,7 +43,7 @@ Menu 示例（标记填入说话人栏，后面的文字填入内容栏）：
 | 内容内换行 | Shift+Enter |
 | 切换说话人/内容 | Tab / Shift+Tab |
 | 退出字段编辑 | Esc |
-| 选择整行范围 | gutter 点击、拖动或 Shift 点击 |
+| 选择整行范围 | gutter 点击、拖动或 Shift 点击；拖到编辑区上下边缘可自动滚动 |
 | 删除所选脚本行 | 字段外按 Delete |
 | 查找 | Ctrl/Cmd+F |
 | 撤销 / 重做 | Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z |
