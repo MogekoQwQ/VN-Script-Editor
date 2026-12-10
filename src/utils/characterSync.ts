@@ -33,7 +33,7 @@ export function renameProjectCharacter(project: VNProject, currentName: string, 
   const active = getActiveSpeakers(project.lines)
   if (!active.includes(currentName)) return { project, error: "该角色已不在当前剧本中。" }
   if (name === currentName) return { project, error: null }
-  if (active.includes(name)) return { project, error: `角色名称「${name}」已存在。如需合并说话人，请使用查找替换功能，将查找范围设置为说话人，并启用完整匹配与区分大小写后执行全部替换。当前这两个匹配选项尚未提供。` }
+  if (active.includes(name)) return { project, error: `角色名称「${name}」已存在。如需合并说话人，请使用查找替换功能，将查找范围设置为说话人，并启用完整匹配与区分大小写后执行全部替换。` }
   const entries = Object.entries(project.characters).filter(([key]) => key !== currentName && key !== name)
   entries.push([name, lookupCharacter(project.characters, currentName) ?? createDefaultCharacterProfile(currentName)])
   return { error: null, project: synchronizeProjectCharacters({

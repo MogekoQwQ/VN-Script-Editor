@@ -40,7 +40,7 @@ import {
 } from "./utils/projectStorage"
 import { getProjectValidationError } from "./utils/projectValidation"
 import { buildTimestampedFilename } from "./utils/filenames"
-import { findMatches, type SearchMatch, type SearchScope } from "./utils/search"
+import { findMatches, replaceAllOccurrences, type SearchOptions, type SearchMatch, type SearchScope } from "./utils/search"
 import {
   lookupCharacter,
   resolveCharacterDisplayOrder
@@ -147,48 +147,6 @@ function replaceCurrentMatchValue(value: string, match: SearchMatch, replacement
   return `${value.slice(0, match.start)}${replacement}${value.slice(match.end)}`
 }
 
-function replaceAllOccurrences(value: string, query: string, replacement: string) {
-  if (!query) {
-    return {
-      value,
-      count: 0
-    }
-  }
-
-  const lowerValue = value.toLowerCase()
-  const lowerQuery = query.toLowerCase()
-  let cursor = 0
-  let replacedCount = 0
-  let nextValue = ""
-
-  while (cursor <= value.length - query.length) {
-    const matchIndex = lowerValue.indexOf(lowerQuery, cursor)
-
-    if (matchIndex < 0) {
-      break
-    }
-
-    nextValue += value.slice(cursor, matchIndex)
-    nextValue += replacement
-    cursor = matchIndex + query.length
-    replacedCount += 1
-  }
-
-  if (replacedCount === 0) {
-    return {
-      value,
-      count: 0
-    }
-  }
-
-  nextValue += value.slice(cursor)
-
-  return {
-    value: nextValue,
-    count: replacedCount
-  }
-}
-
 export default function App() {
   const [initialProjectState] = useState(loadInitialProjectState)
   const writerCallbacks = useRef({ acquired: () => {}, state: (_state: WriterState) => {}, beforePause: (): boolean => true, checkExternal: () => {} })
@@ -242,8 +200,9 @@ export default function App() {
     onStatus: setSaveState
   }))
   const [searchQuery, setSearchQuery] = useState("")
+  const [searchOptions, setSearchOptions] = useState<SearchOptions>(initialUiState.searchOptions)
   const [searchScope, setSearchScope] = useState<SearchScope>(initialUiState.searchScope)
-  useEditorUiCache({ outlineCollapsed: isOutlineCollapsed, sidebarCollapsed: isSidebarCollapsed, activeLineId, typewriterMode, searchScope })
+  useEditorUiCache({ outlineCollapsed: isOutlineCollapsed, sidebarCollapsed: isSidebarCollapsed, activeLineId, typewriterMode, searchScope, searchOptions })
   const [replaceValue, setReplaceValue] = useState("")
   const [currentSearchMatchIndex, setCurrentSearchMatchIndex] = useState(-1)
   const [searchStatusText, setSearchStatusText] = useState("")
@@ -294,13 +253,13 @@ export default function App() {
     [activeSpeakers, project.settings.characterOrder]
   )
   const searchMatches = useMemo(() => {
-    if (searchQuery.trim() === "") {
+    if (searchQuery === "") {
       return []
     }
 
-    return findMatches(project.lines, searchQuery, searchScope)
-  }, [project.lines, searchQuery, searchScope])
-  const shouldShowSearchHighlight = isSearchFocused && searchQuery.trim() !== ""
+    return findMatches(project.lines, searchQuery, searchScope, searchOptions)
+  }, [project.lines, searchQuery, searchScope, searchOptions])
+  const shouldShowSearchHighlight = isSearchFocused && searchQuery !== ""
   const currentSearchMatch =
     currentSearchMatchIndex >= 0 && currentSearchMatchIndex < searchMatches.length
       ? searchMatches[currentSearchMatchIndex]
@@ -547,7 +506,7 @@ export default function App() {
   }
 
   const syncSearchAfterProjectChange = (statusText: string) => {
-    const nextMatches = findMatches(projectRef.current.lines, searchQuery, searchScope)
+    const nextMatches = findMatches(projectRef.current.lines, searchQuery, searchScope, searchOptions)
 
     if (nextMatches.length === 0) {
       setCurrentSearchMatchIndex(-1)
@@ -1019,26 +978,34 @@ export default function App() {
       return
     }
 
+    const target = currentSearchMatch
+    const oldText = projectRef.current.lines.find(line => line.id === target.lineId)?.[target.field] ?? ""
+    const leading = target.field === "speaker" ? oldText.length - oldText.trimStart().length : 0
+    let replaced = false
     commitProjectUpdate((currentProject) => {
+      const match = findMatches(currentProject.lines, searchQuery, searchScope, searchOptions)
+        .find(item => item.lineId === target.lineId && item.field === target.field && item.start === target.start - leading)
+      if (!match) return currentProject
+      replaced = true
       let didReplace = false
 
       const nextLines = currentProject.lines.map((line) => {
-        if (line.id !== currentSearchMatch.lineId) {
+        if (line.id !== match.lineId) {
           return line
         }
 
         didReplace = true
 
-        if (currentSearchMatch.field === "content") {
+        if (match.field === "content") {
           return {
             ...line,
-            content: replaceCurrentMatchValue(line.content, currentSearchMatch, replaceValue)
+            content: replaceCurrentMatchValue(line.content, match, replaceValue)
           }
         }
 
         const nextSpeaker = replaceCurrentMatchValue(
           line.speaker,
-          currentSearchMatch,
+          match,
           replaceValue
         ).trim()
 
@@ -1059,7 +1026,7 @@ export default function App() {
       }
     })
 
-    syncSearchAfterProjectChange("已替换当前匹配")
+    syncSearchAfterProjectChange(replaced ? "已替换当前匹配" : "匹配已改变，请重新定位。")
   }
 
   const handleReplaceAll = () => {
@@ -1068,8 +1035,11 @@ export default function App() {
       return
     }
 
+    finalizePendingEdit()
+    const currentMatches = findMatches(projectRef.current.lines, searchQuery, searchScope, searchOptions)
+    if (!currentMatches.length) { syncSearchAfterProjectChange("匹配已改变，请重新定位。"); return }
     const confirmed = window.confirm(
-      `将替换 ${searchMatches.length} 处匹配。确定继续吗？`
+      `将替换 ${currentMatches.length} 处匹配。确定继续吗？`
     )
 
     if (!confirmed) {
@@ -1081,8 +1051,8 @@ export default function App() {
     commitProjectUpdate((currentProject) => {
 
       const nextLines = currentProject.lines.map((line) => {
-        const speakerResult = searchScope.speaker ? replaceAllOccurrences(line.speaker, searchQuery, replaceValue) : { value: line.speaker, count: 0 }
-        const contentResult = searchScope.content ? replaceAllOccurrences(line.content, searchQuery, replaceValue) : { value: line.content, count: 0 }
+        const speakerResult = searchScope.speaker ? replaceAllOccurrences(line.speaker, searchQuery, replaceValue, searchOptions) : { value: line.speaker, count: 0 }
+        const contentResult = searchScope.content ? replaceAllOccurrences(line.content, searchQuery, replaceValue, searchOptions) : { value: line.content, count: 0 }
 
         if (speakerResult.count === 0 && contentResult.count === 0) {
           return line
@@ -1351,6 +1321,8 @@ export default function App() {
         rangeStats={rangeStats}
         isRangeDragging={isRangeDragging}
         searchScope={searchScope}
+        searchOptions={searchOptions}
+        onSearchOptionsChange={options => { setSearchOptions(options); setCurrentSearchMatchIndex(-1); setSearchStatusText("") }}
         onSearchScopeChange={(scope) => { setSearchScope(scope); setCurrentSearchMatchIndex(-1); setSearchStatusText("") }}
         searchFocusRequest={searchFocusRequest}
         isCollapsed={isSidebarCollapsed}

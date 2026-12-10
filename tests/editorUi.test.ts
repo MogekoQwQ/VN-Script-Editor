@@ -6,10 +6,12 @@ import { defaultProject } from "../src/data/defaultProject"
 const storage = new Map<string, string>()
 globalThis.localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value), removeItem: (key: string) => storage.delete(key) } as unknown as Storage
 assert.deepEqual(loadEditorUiState().sidebarSections, DEFAULT_SIDEBAR_SECTIONS)
+assert.deepEqual(loadEditorUiState().searchOptions, { fullMatch: false, caseSensitive: false })
 assert.equal(loadEditorUiState().showCharacterStatistics, false)
 assert(saveEditorUiState({
   showCharacterStatistics: true, typewriterMode: true,
   searchScope: { speaker: false, content: true },
+  searchOptions: { fullMatch: true, caseSensitive: true },
   plainTextOptions: { speakerMatch: "renpy", hashMatch: "none", skipEmptyLines: false, trimLines: false },
   includePdfHeadings: false, includePdfNotes: false,
   statsExpanded: true, plainTextSettingsExpanded: true
@@ -24,6 +26,7 @@ assert.equal(loadEditorUiState().sidebarSections.export, true)
 assert.equal(loadEditorUiState().sidebarSections.save, true)
 assert.deepEqual(loadEditorUiState().collapsedOutlineIds, ["line_1"])
 const preferences = loadEditorUiState()
+assert.deepEqual(preferences.searchOptions, { fullMatch: true, caseSensitive: true })
 assert.equal(preferences.showCharacterStatistics, true)
 assert.equal(preferences.typewriterMode, true)
 assert.deepEqual(preferences.searchScope, { speaker: false, content: true })
@@ -44,11 +47,13 @@ assert.deepEqual(loadEditorUiState().collapsedOutlineIds, ["a"])
 storage.set(EDITOR_UI_STORAGE_KEY, JSON.stringify({
   showCharacterStatistics: "true", typewriterMode: 1,
   searchScope: { speaker: false, content: "wrong" },
+  searchOptions: { fullMatch: "true", caseSensitive: false },
   plainTextOptions: { speakerMatch: "invalid", hashMatch: "none", trimLines: "false", skipEmptyLines: false },
   includePdfNotes: "false", statsExpanded: [], plainTextSettingsExpanded: true,
   text: "private pasted text", searchQuery: "private search", replaceValue: "private replacement"
 }))
 const sanitized = loadEditorUiState()
+assert.deepEqual(sanitized.searchOptions, { fullMatch: false, caseSensitive: false })
 assert.equal(sanitized.showCharacterStatistics, false)
 assert.equal(sanitized.typewriterMode, false)
 assert.deepEqual(sanitized.searchScope, { speaker: false, content: true })

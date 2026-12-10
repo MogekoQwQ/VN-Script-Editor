@@ -40,10 +40,10 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - [scriptStructure.ts](../src/utils/scriptStructure.ts) 同时构建标题/Menu 范围并生成错误/警告（包括依赖 content 的空 Option、无可执行剧情诊断）；[outline.ts](../src/utils/outline.ts)、[Outline.tsx](../src/components/Outline.tsx) 构建目录、协调新增折叠箭头默认值。目录独立于正文折叠，但当前清理/新增判定尚未验证历史恢复。
 - [characterSync.ts](../src/utils/characterSync.ts) 的 `synchronizeProjectCharacters` 是完成操作后的统一同步器：speaker trim，按完整 lines 创建/保留/清理资料，清除无效排序引用并追加新角色；保留未变化行、资料、设置和项目引用，不改变 content。`finalizePendingEdit`、`commitProject`、speaker 提交、D1 迁移、历史恢复及保存快照复用。只在完成操作/实际保存时扫描；活动输入不逐字同步。
 - App 角色列表与 Editor 补全读取该完成操作投影的角色键，活动 speaker 中间字符串不更换资料行/候选。正文仍以最新完整 lines 为权威，角色表不能反向改写正文。`characters.ts` 保留安全字典查询、名称引用及候选/排序工具。
-- `renameProjectCharacter` 只在主动全局改名时迁移资料及排序，批量替换行 speaker；重名/无效名称原样返回并由角色行内反馈。Enter 统一 blur 提交，composition/229 不提前提交；Q1 未完成时提示明确注明精确匹配选项尚未提供。普通单行修改、复制/纯文本插入及查找替换经同步器创建/清理，不迁移源资料；纯文本 ID hint 使用安全规范化名称键，仅补新角色。
+- `renameProjectCharacter` 只在主动全局改名时迁移资料及排序，批量替换行 speaker；重名/无效名称原样返回并由角色行内反馈。Enter 统一 blur 提交，composition/229 不提前提交；冲突提示引导使用说话人范围、完整匹配、区分大小写及全部替换。普通单行修改、复制/纯文本插入及查找替换经同步器创建/清理，不迁移源资料；纯文本 ID hint 使用安全规范化名称键，仅补新角色。
 - H1 的 `restoreHistoryFrame` 从当前资料/角色排序与恢复后的 lines 重新同步，已清理角色重新默认创建。历史不持有角色/设置，非正文设置也不会建立记录或清空 redo。R2 默认创建空 id，`resolveCharacterExportId` 统一计算实际输出；输入框 placeholder 仅展示默认值。
 - [speakerCommit.ts](../src/utils/speakerCommit.ts) 当前仍清空 `#endmenu` 正文；Editor/LineEditor 仍禁用它的正文。此行为是待修复缺口，不是规范。
-- [search.ts](../src/utils/search.ts) 当前 lowercase 后 indexOf，只有子字符串；App 另有替换匹配算法。长度变化 Unicode 会产生原文偏移错误，完整匹配和区分大小写选项均不存在。
+- [search.ts](../src/utils/search.ts) 统一转义字面查询后使用 Unicode RegExp 获取原文 UTF-16 坐标；非敏感模式为简单大小写折叠，不做语言区域化、规范化或多字符展开。完整匹配检验起止恰好覆盖整个字段（包括尾随换行）；查找/高亮/计数/定位和替换共用匹配规则，替换文本按字面拼接。App 的匹配选项独立默认关闭并缓存，正式批量替换先提交活动字段再重新计算；项目历史只包含正文事务。
 - [SearchHighlightedText.tsx](../src/components/SearchHighlightedText.tsx)、[searchHighlights.ts](../src/utils/searchHighlights.ts) 优先 CSS Custom Highlight API，回退 mark；绘色不拆文字，回退实际断行待验。
 - [stats.ts](../src/utils/stats.ts) 用行对象 WeakMap 计数字符，树状数组查范围；普通编辑只重新计数变化行，但仍扫描数组确认变化。角色快照独立于选区；`calculateStats` 是测试全量对照，不应误删为废弃实现。
 - [RightPanel.tsx](../src/components/RightPanel.tsx) 的 Section 关闭会卸载子组件；[PlainTextInsertPanel.tsx](../src/components/PlainTextInsertPanel.tsx) 草稿/候选状态局部保存，草稿由 RightPanel 的 usePlainTextInsertDraft 持有，解析按文本/规则缓存，收起卸载 UI 但保留会话草稿。`importPlainText.ts` 负责有限格式解析与候选确认。

@@ -9,7 +9,7 @@ import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
 import { NumberSettingInput } from "./NumberSettingInput"
 import { clampEditorFontSize, clampReadingWrapChars } from "../utils/projectMigration"
-import type { SearchScope } from "../utils/search"
+import type { SearchOptions, SearchScope } from "../utils/search"
 import type { RangeStats, StatsSnapshot } from "../utils/stats"
 import { loadEditorUiState, type SidebarSectionKey } from "../utils/editorUiStorage"
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
@@ -20,6 +20,8 @@ type RightPanelProps = {
   rangeStats: RangeStats | null
   isRangeDragging: boolean
   searchScope: SearchScope
+  searchOptions: SearchOptions
+  onSearchOptionsChange: (options: SearchOptions) => void
   onSearchScopeChange: (scope: SearchScope) => void
   isCollapsed: boolean
   searchFocusRequest: number
@@ -108,6 +110,8 @@ export function RightPanel({
   rangeStats,
   isRangeDragging,
   searchScope,
+  searchOptions,
+  onSearchOptionsChange,
   onSearchScopeChange,
   isCollapsed,
   searchFocusRequest,
@@ -251,6 +255,8 @@ export function RightPanel({
       >
         <SearchReplacePanel readOnly={readOnly}
           searchScope={searchScope}
+          searchOptions={searchOptions}
+          onSearchOptionsChange={onSearchOptionsChange}
           onSearchScopeChange={onSearchScopeChange}
           searchQuery={searchQuery}
           replaceValue={replaceValue}

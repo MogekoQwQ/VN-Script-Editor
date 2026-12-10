@@ -1,6 +1,6 @@
 import type { ScriptLine } from "../types"
 import { DEFAULT_PLAIN_TEXT_OPTIONS, type PlainTextPatternOptions } from "./importPlainText"
-import { DEFAULT_SEARCH_SCOPE, type SearchScope } from "./search"
+import { DEFAULT_SEARCH_SCOPE, DEFAULT_SEARCH_OPTIONS, type SearchOptions, type SearchScope } from "./search"
 
 export const EDITOR_UI_STORAGE_KEY = "vn-script-editor-ui-state"
 export const DEFAULT_SIDEBAR_SECTIONS = {
@@ -17,6 +17,7 @@ export type EditorUiState = {
   showCharacterStatistics: boolean
   typewriterMode: boolean
   searchScope: SearchScope
+  searchOptions: SearchOptions
   plainTextOptions: PlainTextPatternOptions
   includePdfHeadings: boolean
   includePdfNotes: boolean
@@ -29,7 +30,7 @@ function normalizeUiState(value: unknown): EditorUiState {
   const defaults: EditorUiState = {
     outlineCollapsed: false, sidebarCollapsed: false, collapsedOutlineIds: [],
     sidebarSections: { ...DEFAULT_SIDEBAR_SECTIONS }, activeLineId: null,
-    showCharacterStatistics: false, typewriterMode: false, searchScope: { ...DEFAULT_SEARCH_SCOPE },
+    showCharacterStatistics: false, typewriterMode: false, searchScope: { ...DEFAULT_SEARCH_SCOPE }, searchOptions: { ...DEFAULT_SEARCH_OPTIONS },
     plainTextOptions: { ...DEFAULT_PLAIN_TEXT_OPTIONS }, includePdfHeadings: true, includePdfNotes: true,
     statsExpanded: false, plainTextSettingsExpanded: false
   }
@@ -44,6 +45,8 @@ function normalizeUiState(value: unknown): EditorUiState {
   }
   const scope = isRecord(value.searchScope) ? value.searchScope : {}
   for (const key of ["speaker", "content"] as const) if (typeof scope[key] === "boolean") defaults.searchScope[key] = scope[key]
+  const matchOptions = isRecord(value.searchOptions) ? value.searchOptions : {}
+  for (const key of ["fullMatch", "caseSensitive"] as const) if (typeof matchOptions[key] === "boolean") defaults.searchOptions[key] = matchOptions[key]
   const options = isRecord(value.plainTextOptions) ? value.plainTextOptions : {}
   if (options.speakerMatch === "chinese-colon" || options.speakerMatch === "renpy" || options.speakerMatch === "none") defaults.plainTextOptions.speakerMatch = options.speakerMatch
   if (options.hashMatch === "markdown-heading" || options.hashMatch === "note-and-internal-heading" || options.hashMatch === "none") defaults.plainTextOptions.hashMatch = options.hashMatch

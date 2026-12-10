@@ -1,9 +1,11 @@
 import { type KeyboardEvent, type Ref } from "react"
-import type { SearchScope } from "../utils/search"
+import { DEFAULT_SEARCH_OPTIONS, type SearchOptions, type SearchScope } from "../utils/search"
 
 type SearchReplacePanelProps = {
   readOnly?: boolean
   searchScope: SearchScope
+  searchOptions?: SearchOptions
+  onSearchOptionsChange?: (options: SearchOptions) => void
   onSearchScopeChange: (scope: SearchScope) => void
   searchQuery: string
   replaceValue: string
@@ -33,6 +35,8 @@ const TEXT = {
 export function SearchReplacePanel({
   readOnly = false,
   searchScope,
+  searchOptions = DEFAULT_SEARCH_OPTIONS,
+  onSearchOptionsChange,
   onSearchScopeChange,
   searchQuery,
   replaceValue,
@@ -55,6 +59,7 @@ export function SearchReplacePanel({
     : TEXT.countEmpty
 
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === "Enter") {
       event.preventDefault()
 
@@ -71,6 +76,7 @@ export function SearchReplacePanel({
   }
 
   const handleReplaceKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === "Enter") {
       event.preventDefault()
       onReplaceCurrent()
@@ -100,11 +106,16 @@ export function SearchReplacePanel({
         <label><input type="checkbox" checked={searchScope.speaker} onChange={(event) => onSearchScopeChange({ ...searchScope, speaker: event.target.checked })} />说话人</label>
         <label><input type="checkbox" checked={searchScope.content} onChange={(event) => onSearchScopeChange({ ...searchScope, content: event.target.checked })} />内容</label>
       </div>
+      <div className="search-scope" role="group" aria-label="匹配方式">
+        <label><input type="checkbox" checked={searchOptions.fullMatch} onChange={event => onSearchOptionsChange?.({ ...searchOptions, fullMatch: event.target.checked })} />完整匹配</label>
+        <label><input type="checkbox" checked={searchOptions.caseSensitive} onChange={event => onSearchOptionsChange?.({ ...searchOptions, caseSensitive: event.target.checked })} />区分大小写</label>
+      </div>
       <div className="panel-field search-input-row">
         <span className="panel-field-label">{TEXT.find}</span>
         <input
           ref={searchInputRef}
           type="text"
+          aria-label="查找"
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
           onKeyDown={handleSearchKeyDown}
@@ -125,6 +136,7 @@ export function SearchReplacePanel({
         <span className="panel-field-label">{TEXT.replace}</span>
         <input
           type="text"
+          aria-label="替换"
           value={replaceValue}
           onChange={(event) => onReplaceValueChange(event.target.value)}
           onKeyDown={handleReplaceKeyDown}
