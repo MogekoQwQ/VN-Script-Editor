@@ -2,13 +2,13 @@ import assert from "node:assert/strict"
 import { defaultProject } from "../src/data/defaultProject"
 import { commitLineSpeaker } from "../src/utils/speakerCommit"
 import { serializeLinesForPlainText } from "../src/utils/clipboard"
-import { cloneProject, pushHistorySnapshot } from "../src/utils/history"
+import { pushHistorySnapshot } from "../src/utils/history"
 import { buildOutlineTree, getOutlineTopology, reconcileOutlineCollapsed } from "../src/utils/outline"
 import { parseScriptStructure } from "../src/utils/scriptStructure"
 import type { ScriptLine } from "../src/types"
 
 const before = { ...defaultProject, lines: [{ id: "a", speaker: "作者", content: "需要保留用于撤销的内容" }] }
-const snapshot = cloneProject(before)
+const snapshot = structuredClone(before)
 const typed = { ...before, lines: [{ ...before.lines[0], speaker: " #endmenu " }] }
 assert.equal(typed.lines[0].content, before.lines[0].content, "Typing must not clear content before commit")
 const committed = commitLineSpeaker(typed, "a")

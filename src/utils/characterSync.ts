@@ -43,10 +43,3 @@ export function renameProjectCharacter(project: VNProject, currentName: string, 
     settings: { ...project.settings, characterOrder: renameCharacterOrderEntry(resolveCharacterDisplayOrder(active, project.settings.characterOrder), currentName, name) }
   }) }
 }
-
-// R1 role lifecycle does not read historical profiles/order. Other settings still
-// follow the old whole-project history until H1 narrows the history projection.
-export function synchronizeRestoredCharacters(restored: VNProject, current: VNProject): VNProject {
-  return synchronizeProjectCharacters({ ...restored, characters: current.characters,
-    settings: { ...restored.settings, characterOrder: current.settings.characterOrder } })
-}

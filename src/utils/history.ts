@@ -5,11 +5,16 @@ import { synchronizeProjectCharacters } from "./characterSync"
 export type HistoryFrame = { lines: ScriptLine[]; focus?: LineRangeSelection }
 
 export function captureHistoryFrame(project: Pick<VNProject, "lines">, focus?: LineRangeSelection | null): HistoryFrame {
-  return { lines: JSON.parse(JSON.stringify(project.lines)), focus: focus ? { ...focus } : undefined }
+  return { lines: project.lines, focus: focus ? { ...focus } : undefined }
 }
 
 export function hasHistoryChanges(before: HistoryFrame, project: Pick<VNProject, "lines">): boolean {
-  return JSON.stringify(before.lines) !== JSON.stringify(project.lines)
+  if (before.lines === project.lines) return false
+  if (before.lines.length !== project.lines.length) return true
+  return before.lines.some((line, index) => {
+    const next = project.lines[index]
+    return line !== next && (line.id !== next.id || line.speaker !== next.speaker || line.content !== next.content)
+  })
 }
 
 export function restoreHistoryFrame(current: VNProject, frame: HistoryFrame): VNProject {
@@ -44,14 +49,6 @@ export function resolveHistoryFocus(
     anchorLineId: savedRange && ids.has(savedRange.anchorLineId) ? savedRange.anchorLineId : focusId,
     focusLineId: focusId
   } : null
-}
-
-export function cloneProject(project: VNProject): VNProject {
-  return JSON.parse(JSON.stringify(project)) as VNProject
-}
-
-export function areProjectsEqual(left: VNProject, right: VNProject) {
-  return JSON.stringify(left) === JSON.stringify(right)
 }
 
 export function pushHistorySnapshot<T>(history: T[], snapshot: T) {

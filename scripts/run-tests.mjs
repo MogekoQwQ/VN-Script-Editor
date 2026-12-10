@@ -7,7 +7,7 @@ import path from "node:path"
 const root = fileURLToPath(new URL("../", import.meta.url))
 const files = readdirSync(path.join(root, "tests"))
   .filter((name) => /\.test\.tsx?$/.test(name)).sort()
-const groups = { characters: ["characterSync.test.ts", "speakerMarkers.test.ts", "menuInteraction.test.ts"] }
+const groups = { characters: ["characterExportId.test.tsx", "characterSync.test.ts", "speakerMarkers.test.ts", "menuInteraction.test.ts"] }
 
 export function selectTests(selectors, available = files) {
   if (!selectors.length) return available

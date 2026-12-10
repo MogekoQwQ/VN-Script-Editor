@@ -118,7 +118,7 @@ npm run test -- projectMigration projectStorage recoveryPanel
 npm run test -- tests/search.test.tsx tests/historyFocus.test.ts
 ```
 
-无参数执行所有顶层 tests/*.test.ts(x)，参数按文件名子串（不区分大小写）取并集并去重；每个参数必须匹配，否则整体非零退出。characters 集合当前映射 characterSync、speakerMarkers、menuInteraction。先打印文件范围，每个文件独立 Node 进程，任一编译/断言/进程失败或超时均失败退出；esbuild 内存编译，不生成文件。该入口是逻辑/静态渲染及模拟 API 测试，不是浏览器交互或测试类型检查。当前没有 lint/浏览器框架，CI 仍只构建。
+无参数执行所有顶层 tests/*.test.ts(x)，参数按文件名子串（不区分大小写）取并集并去重；每个参数必须匹配，否则整体非零退出。characters 集合当前映射 characterExportId、characterSync、speakerMarkers、menuInteraction。先打印文件范围，每个文件独立 Node 进程，任一编译/断言/进程失败或超时均失败退出；esbuild 内存编译，不生成文件。该入口是逻辑/静态渲染及模拟 API 测试，不是浏览器交互或测试类型检查。当前没有 lint/浏览器框架，CI 仍只构建。
 
 <a id="baseline"></a>
 
@@ -354,3 +354,15 @@ V1 补充观测（同日，56e208f + S1 工作树，编辑器未改）：隐藏�
 R2 基准 ee438bc + R2 工作树；Windows x64、内置 Chromium 158、1280×720/DPR1，127.0.0.1:5197 隔离数据。`npm run test -- characterExportId characterSync projectMigration projectSaveSnapshot plainText menu` 八文件通过；应用 noEmit 类型通过。新增默认 ID/字符串转义/旧非空值/改名及静态占位断言；R1 默认创建的测试预期按已确认 R2 规则改为空，不删除原生命周期断言。实际浏览器清空兰/lan 后 value 为空、placeholder 为“兰”的引号串；主动改名后 value 仍为空、placeholder 跟随新名。未重跑无关专项或生产构建。
 
 H1 基准 f0ba44d + H1 工作树：全部 32 个逻辑文件及应用类型检查通过，新增 historyScope 验证正文投影、当前设置/资料保留、角色恢复和折叠上下文。Chromium 三行标题样本：正文 A→AX，改项目名/ID/字号18后 undo 回 A 且设置保留；改宽度33后 redo 回 AX；删除 A、折叠章节、undo 后仅标题挂载且 aria-expanded=false。原生字段路由/组合输入防护继续由既有逻辑测试覆盖，真实系统 IME 未验。未将此专项检查描述为所有功能的人工完整回归。
+
+H2 基准 62da015 + H2 工作树：全部 33 个逻辑文件通过，后续增补批量/长会话断言及迁移旧测试到实际帧 API 后，history/characters 局部集合继续通过。应用/夹具 noEmit 检查通过。冻结初始行数组/对象并禁用 JSON.stringify 验证快照、对比与恢复不修改旧帧也不依赖序列化；行重排、批量改文、超长正文和原生撤回原文均有断言。已移除生产代码中旧整项目复制/比较和角色恢复过渡函数；旧测试保留原契约，改用实际帧 API 或 structuredClone 准备独立测试数据。
+
+H2 Node 样本：Windows x64、Node v24.14.0；代表性 10000 行，110 次单行编辑后保留 100 帧。保留图精确计数：100 个行数组、10099 个不同行对象、1000000 个数组引用槽。独立 --expose-gc 进程样本堆增量 8127464 bytes（约 8.13 MB，包含测试 bookkeeping，非浏览器 heap）；capture 最大 0.0208ms，变化判断最大 0.1409ms（本样本修改靠前行，不是全扫描最坏上界），都是 Node 纯逻辑耗时，不是实际输入延迟。其后补充测试内容使测量环境略变，保留该测量对应的原样本条件，不据此宣称所有后续版本达标。
+
+重现 GC 样本（PowerShell，esbuild 内存构建，不留产物）：
+
+```powershell
+node --input-type=module -e "import {build} from 'esbuild'; import {spawnSync} from 'node:child_process'; const c=await build({entryPoints:['tests/historySharing.test.ts'],bundle:true,platform:'node',format:'cjs',write:false}); const r=spawnSync(process.execPath,['--expose-gc'],{input:c.outputFiles[0].text,encoding:'utf8'}); process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exitCode=r.status??1;"
+```
+
+H2 Chromium 同一隔离源/环境、10000 行样本：清零后在 stress_4 连续键入 H2longsession123，Esc 结束；一次项目 undo 恢复“短句。”，redo 恢复整段；再次进入/退出不改文字，再 undo 仍撤销正文。夹具直接监测 lines 数组 JSON 序列化：0 次；期间自动保存项目序列化/成功写入各 1 次，观察时挂载 20 行、退出编辑后 0 个编辑控件。最后一次 input→下一 rAF 约 69.7ms，仅该输入样本且含 Profiler/夹具开销，不能推断所有输入延迟或整体性能问题已解决；F1/L1 等仍待实施。本轮未完成所有功能人工回归、系统中文 IME、PWA/BFCache 或深度性能专项，生产构建未运行。

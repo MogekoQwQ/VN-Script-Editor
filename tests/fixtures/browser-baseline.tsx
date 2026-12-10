@@ -21,6 +21,7 @@ let renderMs = 0
 let lastInput: unknown = null
 let projectWriteAttempts = 0
 let projectSerializations = 0
+let lineArraySerializations = 0
 let measurementStart = performance.now()
 let writes: { ms: number; success: boolean; line4?: { speaker: string; content: string } }[] = []
 let lifecycle: { ms: number; type: string; visibility: string }[] = []
@@ -39,6 +40,7 @@ let fault = sessionStorage.getItem("baseline-storage-fault")
 const nativeStringify = JSON.stringify
 JSON.stringify = ((value, replacer, space) => {
   if (value && Array.isArray(value.lines) && value.settings) projectSerializations++
+  if (Array.isArray(value) && value.length && typeof value[0]?.speaker === "string" && typeof value[0]?.content === "string") lineArraySerializations++
   return nativeStringify(value, replacer, space)
 }) as typeof JSON.stringify
 Storage.prototype.getItem = function(key) {
@@ -69,7 +71,7 @@ function report() {
     mountedRows: rows.length,
     editorControls: document.querySelectorAll(".line-editor input,.line-editor textarea").length,
     pendingOperations: { files: pendingFiles.map(item => item.name), paste: pendingClipboard.map(item => item.label) },
-    commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, writes, lifecycle, inputs,
+    commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, lineArraySerializations, writes, lifecycle, inputs,
     focus: document.activeElement?.getAttribute("aria-label"),
     storage: (() => {
       const raw = nativeGet.call(localStorage, STORAGE_KEY)
@@ -100,7 +102,7 @@ button("隐藏测量栏", () => { controls.hidden = true })
 button("载入万行样本", () => seed(JSON.stringify(createRepresentativeLongProject())))
 button("读取 DOM 基线", report, true)
 button("清零测量", () => {
-  commits = 0; renderMs = 0; lastInput = null; projectSerializations = 0
+  commits = 0; renderMs = 0; lastInput = null; projectSerializations = 0; lineArraySerializations = 0
   projectWriteAttempts = 0; writes = []; lifecycle = []; inputs = []; measurementStart = performance.now(); report()
 }, true)
 button("模拟保存写入失败", () => { fault = "write"; report() }, true)

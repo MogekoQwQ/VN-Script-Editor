@@ -21,7 +21,7 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 独立行操作/替换 → commitProjectUpdate → finalize → commitProject
 ```
 
-H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数据、设置和角色表。`captureHistoryFrame` 当前深拷贝 lines，`hasHistoryChanges` 当前 JSON 比较 lines；上限 100。字段完成及批量事务仅实际正文变化时入栈/清 redo；项目名、阅读/导出设置及角色资料直接更新项目并正常保存，不进入正文历史。`restoreHistoryFrame` 把历史 lines 与当前项目组合，再同步角色资料。`visibleHistoryTarget` 为折叠内历史焦点选择可见上下文；Editor 不因 activeLineId 变化自动展开，主动 scroll/focus 请求仍按需展开。快照共享由 H2 继续处理。
+H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数据、设置和角色表。H2 的 `captureHistoryFrame` 共享不可变 lines，`hasHistoryChanges` 先比较数组/行引用，再比较变化行的 id/speaker/content（无 JSON 序列化）；上限 100。字段完成及批量事务仅实际正文变化时入栈/清 redo；项目名、阅读/导出设置及角色资料直接更新项目并正常保存，不进入正文历史。`restoreHistoryFrame` 把历史 lines 与当前项目组合，再同步角色资料。`visibleHistoryTarget` 为折叠内历史焦点选择可见上下文；Editor 不因 activeLineId 变化自动展开，主动 scroll/focus 请求仍按需展开。进入字段创建轻量引用帧，原生撤回到相同文字不形成历史。最多 100 个数组仍有引用槽及旧对象保留成本，量化见 TESTING。
 
 ## 3. 编辑、布局、选择与滚动
 
@@ -41,7 +41,7 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - [characterSync.ts](../src/utils/characterSync.ts) 的 `synchronizeProjectCharacters` 是完成操作后的统一同步器：speaker trim，按完整 lines 创建/保留/清理资料，清除无效排序引用并追加新角色；保留未变化行、资料、设置和项目引用，不改变 content。`finalizePendingEdit`、`commitProject`、speaker 提交、D1 迁移、历史恢复及保存快照复用。只在完成操作/实际保存时扫描；活动输入不逐字同步。
 - App 角色列表与 Editor 补全读取该完成操作投影的角色键，活动 speaker 中间字符串不更换资料行/候选。正文仍以最新完整 lines 为权威，角色表不能反向改写正文。`characters.ts` 保留安全字典查询、名称引用及候选/排序工具。
 - `renameProjectCharacter` 只在主动全局改名时迁移资料及排序，批量替换行 speaker；重名/无效名称原样返回并由角色行内反馈。Enter 统一 blur 提交，composition/229 不提前提交；Q1 未完成时提示明确注明精确匹配选项尚未提供。普通单行修改、复制/纯文本插入及查找替换经同步器创建/清理，不迁移源资料；纯文本 ID hint 使用安全规范化名称键，仅补新角色。
-- `synchronizeRestoredCharacters` 从当前资料/角色排序与恢复后的 lines 重新同步，已清理角色重新默认创建。旧完整快照仍存在但其中的角色表不参与恢复；非角色设置的完整历史语义留 H1。R2 默认创建空 id，`resolveCharacterExportId` 统一计算实际输出；输入框 placeholder 仅展示默认值。
+- H1 的 `restoreHistoryFrame` 从当前资料/角色排序与恢复后的 lines 重新同步，已清理角色重新默认创建。历史不持有角色/设置，非正文设置也不会建立记录或清空 redo。R2 默认创建空 id，`resolveCharacterExportId` 统一计算实际输出；输入框 placeholder 仅展示默认值。
 - [speakerCommit.ts](../src/utils/speakerCommit.ts) 当前仍清空 `#endmenu` 正文；Editor/LineEditor 仍禁用它的正文。此行为是待修复缺口，不是规范。
 - [search.ts](../src/utils/search.ts) 当前 lowercase 后 indexOf，只有子字符串；App 另有替换匹配算法。长度变化 Unicode 会产生原文偏移错误，完整匹配和区分大小写选项均不存在。
 - [SearchHighlightedText.tsx](../src/components/SearchHighlightedText.tsx)、[searchHighlights.ts](../src/utils/searchHighlights.ts) 优先 CSS Custom Highlight API，回退 mark；绘色不拆文字，回退实际断行待验。

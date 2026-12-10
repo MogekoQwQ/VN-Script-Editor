@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
-import { synchronizeProjectCharacters as sync, renameProjectCharacter, synchronizeRestoredCharacters } from "../src/utils/characterSync"
+import { synchronizeProjectCharacters as sync, renameProjectCharacter } from "../src/utils/characterSync"
 import { createProjectSaveSnapshot } from "../src/utils/projectSaveSnapshot"
 import { migrateProject } from "../src/utils/projectMigration"
 import { buildCharacterSuggestions, lookupCharacter } from "../src/utils/characters"
-import { cloneProject } from "../src/utils/history"
+import { captureHistoryFrame, restoreHistoryFrame } from "../src/utils/history"
 import { createRepresentativeLongProject } from "./fixtures/longProject"
 import type { VNProject } from "../src/types"
 import { parsePlainTextToLines, DEFAULT_PLAIN_TEXT_OPTIONS } from "../src/utils/importPlainText"
@@ -55,17 +55,17 @@ for (const name of ["", " ", "#", "#menu"]) assert.ok(renameProjectCharacter(bas
 const merged = sync({ ...baseline, lines: baseline.lines.map(row => ({ ...row, speaker: "兰恩" })) })
 assert.equal(merged.characters.兰恩, baseline.characters.兰恩)
 assert.equal(merged.characters.兰, undefined)
-const undoMerge = synchronizeRestoredCharacters(cloneProject(baseline), merged)
+const undoMerge = restoreHistoryFrame(merged, captureHistoryFrame(baseline))
 assert.equal(undoMerge.characters.兰.id, "")
 assert.equal(undoMerge.characters.兰.color, "#000000")
 assert.equal(undoMerge.characters.兰恩, merged.characters.兰恩)
 assert.deepEqual(undoMerge.settings.characterOrder, ["兰恩", "兰"])
-const undoRename = synchronizeRestoredCharacters(baseline, renamed.project)
+const undoRename = restoreHistoryFrame(renamed.project, captureHistoryFrame(baseline))
 assert.equal(undoRename.characters.兰.id, "")
-assert.equal(synchronizeRestoredCharacters(renamed.project, undoRename).characters["兰恩·路克斯"].id, "")
+assert.equal(restoreHistoryFrame(undoRename, captureHistoryFrame(renamed.project)).characters["兰恩·路克斯"].id, "")
 const deleted = sync({ ...baseline, lines: baseline.lines.slice(1) })
 assert.equal(deleted.characters.兰, undefined)
-assert.equal(synchronizeRestoredCharacters(baseline, deleted).characters.兰.id, "")
+assert.equal(restoreHistoryFrame(deleted, captureHistoryFrame(baseline)).characters.兰.id, "")
 
 const names = ["__proto__", "constructor", "Lane", "lane"]
 const special = sync({ ...baseline, characters: {}, lines: names.map((speaker, i) => ({ id: String(i), speaker: ` ${speaker} `, content: "未变" })) },
