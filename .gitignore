@@ -12,3 +12,6 @@ pnpm-debug.log*
 vite-dev*.log
 vite.config.js
 vite.config.d.ts
+
+# Agent temporary downloads and validation artifacts
+.codex-artifacts/
