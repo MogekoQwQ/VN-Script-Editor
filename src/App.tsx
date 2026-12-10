@@ -3,6 +3,9 @@ import { APP_NAME, APP_VERSION } from "./constants/app"
 import { Editor, type FocusField, type FocusRequest, type ScrollRequest } from "./components/Editor"
 import { Outline } from "./components/Outline"
 import { RecoveryPanel } from "./components/RecoveryPanel"
+import { AutosaveFailureNotice } from "./components/AutosaveFailureNotice"
+import { createAutosave, autosaveStatusText, bindAutosaveLifecycle, type AutosaveStatus } from "./utils/autosave"
+import { createProjectSaveSnapshot, stampProjectMeta } from "./utils/projectSaveSnapshot"
 import { downloadRecoveryBackup } from "./utils/recoveryBackup"
 import { RightPanel } from "./components/RightPanel"
 import type { PlainTextInsertPayload } from "./components/PlainTextInsertPanel"
@@ -48,7 +51,6 @@ import { getStatisticsRange, ProjectStatsIndex } from "./utils/stats"
 import { loadEditorUiState, resolveCachedFocus, saveEditorUiState } from "./utils/editorUiStorage"
 import { useEditorUiCache } from "./hooks/useEditorUiCache"
 
-type SaveStatus = "idle" | "saving" | "saved" | "error"
 type FocusTarget = FocusRequest | null
 type ScrollTarget = ScrollRequest | null
 type LineClipboard = {
@@ -89,18 +91,6 @@ function createBlankProject(): VNProject {
       appName: APP_NAME,
       appVersion: APP_VERSION,
       createdAt: timestamp,
-      updatedAt: timestamp
-    }
-  }
-}
-
-function stampProjectMeta(project: VNProject, timestamp = new Date().toISOString()): VNProject {
-  return {
-    ...project,
-    meta: {
-      appName: APP_NAME,
-      appVersion: APP_VERSION,
-      createdAt: project.meta?.createdAt ?? timestamp,
       updatedAt: timestamp
     }
   }
@@ -230,14 +220,18 @@ export default function App() {
   const [lineClipboard, setLineClipboard] = useState<LineClipboard>({ lines: [], plainText: "" })
   const [isTextEditing, setIsTextEditing] = useState(false)
   const [isRangeDragging, setIsRangeDragging] = useState(false)
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>(
-    recovery ? "error" : initialProjectState.restoredFromLocal ? "saved" : "idle"
-  )
-  const [saveStatusText, setSaveStatusText] = useState(
-    recovery ? "项目写入已暂停，原始本地数据未被替换。" : initialProjectState.restoredFromLocal
-      ? "\u5df2\u6062\u590d\u672c\u5730\u9879\u76ee"
-      : "\u672a\u4fdd\u5b58"
-  )
+  const [operationStatusText, setOperationStatusText] = useState("")
+  const [saveState, setSaveState] = useState<AutosaveStatus>(() => ({
+    phase: recovery ? "blocked" : initialProjectState.restoredFromLocal ? "saved" : "pending",
+    hasFailure: false
+  }))
+  const [autosave] = useState(() => createAutosave({
+    initial: initialProjectState.project,
+    persisted: initialProjectState.restoredFromLocal,
+    canWrite: () => !storage.blocked,
+    write: (latestProject: VNProject) => storage.save(createProjectSaveSnapshot(latestProject)),
+    onStatus: setSaveState
+  }))
   const [searchQuery, setSearchQuery] = useState("")
   const [searchScope, setSearchScope] = useState<SearchScope>(initialUiState.searchScope)
   useEditorUiCache({ outlineCollapsed: isOutlineCollapsed, sidebarCollapsed: isSidebarCollapsed, activeLineId, typewriterMode, searchScope })
@@ -257,9 +251,6 @@ export default function App() {
   // Focus belongs to history UI state, never to the saved project file.
   const historyFocusRef = useRef(new WeakMap<VNProject, LineRangeSelection>())
   const previousFocusProjectRef = useRef(project)
-  const [initialPersistedSnapshot] = useState(() => initialProjectState.restoredFromLocal ? JSON.stringify(initialProjectState.project) : null)
-  const lastPersistedSnapshotRef = useRef<string | null>(initialPersistedSnapshot)
-  const autosaveSuspendedSnapshotRef = useRef<string | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeSpeakers = useMemo(() => getActiveSpeakers(project.lines), [project.lines])
@@ -359,49 +350,11 @@ export default function App() {
     })
   }, [searchMatches.length, searchQuery])
 
-  useEffect(() => {
-    if (storage.blocked) return
-    const serializedProject = JSON.stringify(project)
-
-    if (autosaveSuspendedSnapshotRef.current === serializedProject) {
-      return
-    }
-
-    if (
-      autosaveSuspendedSnapshotRef.current &&
-      autosaveSuspendedSnapshotRef.current !== serializedProject
-    ) {
-      autosaveSuspendedSnapshotRef.current = null
-    }
-
-    if (lastPersistedSnapshotRef.current === serializedProject) {
-      return
-    }
-
-    setSaveStatus("saving")
-    setSaveStatusText("\u4fdd\u5b58\u4e2d")
-
-    const timeoutId = window.setTimeout(() => {
-      const persistedProject = stampProjectMeta(project)
-      const didSave = storage.save(persistedProject)
-
-      if (didSave) {
-        lastPersistedSnapshotRef.current = serializedProject
-        setSaveStatus("saved")
-        setSaveStatusText("\u5df2\u4fdd\u5b58")
-      } else {
-        setSaveStatus("error")
-        setSaveStatusText("\u4fdd\u5b58\u5931\u8d25")
-      }
-    }, 700)
-
-    return () => {
-      window.clearTimeout(timeoutId)
-    }
-  }, [project, storage])
+  useEffect(() => bindAutosaveLifecycle(autosave), [autosave])
 
   const setProjectDirect = (nextProject: VNProject) => {
     projectRef.current = nextProject
+    autosave.update(nextProject)
     setProject(nextProject)
   }
 
@@ -492,13 +445,13 @@ export default function App() {
   }
 
   const [editorSession, setEditorSession] = useState(0)
-  const replaceProjectState = (nextProject: VNProject, saveMessage: string) => {
+  const replaceProjectState = (nextProject: VNProject, operationMessage: string) => {
     const wasBlocked = storage.blocked
-    if (wasBlocked && !storage.replaceAfterConfirmation(nextProject)) {
-      setSaveStatus("error")
-      setSaveStatusText("替换失败：无法读取或写入本地存储，原数据保护仍然有效。")
+    if (wasBlocked && !storage.replaceAfterConfirmation(createProjectSaveSnapshot(nextProject))) {
+      setOperationStatusText("替换失败：无法读取或写入本地存储，原数据保护仍然有效。")
       return
     }
+    autosave.replace(nextProject, wasBlocked)
     setRecovery(null)
     saveEditorUiState({ collapsedOutlineIds: [], activeLineId: nextProject.lines[0]?.id ?? null })
     setEditorSession((session) => session + 1)
@@ -512,11 +465,9 @@ export default function App() {
     setLastFocusedLineId(firstLineId)
     setLineRangeSelection(firstLineId ? { anchorLineId: firstLineId, focusLineId: firstLineId } : null)
     setIsTextEditing(false)
-    autosaveSuspendedSnapshotRef.current = null
-    lastPersistedSnapshotRef.current = wasBlocked ? JSON.stringify(nextProject) : null
     setSearchStatusText("")
-    setSaveStatus(wasBlocked ? "saved" : "saving")
-    setSaveStatusText(wasBlocked ? "已替换并保存本地项目" : saveMessage)
+
+    setOperationStatusText(wasBlocked ? "已替换本地项目" : operationMessage)
   }
 
   const focusSearchMatch = (match: SearchMatch | null) => {
@@ -852,15 +803,17 @@ export default function App() {
   }
 
   const handleExportProjectFile = () => {
-    const exportProject = stampProjectMeta(projectRef.current)
-
-    downloadBlob(
-      JSON.stringify(exportProject, null, 2),
-      buildTimestampedFilename(exportProject.title, ".vns"),
-      "application/json;charset=utf-8"
-    )
-    setSaveStatus("saved")
-    setSaveStatusText("项目文件已导出")
+    try {
+      const exportProject = createProjectSaveSnapshot(projectRef.current)
+      downloadBlob(
+        JSON.stringify(exportProject, null, 2),
+        buildTimestampedFilename(exportProject.title, ".vns"),
+        "application/json;charset=utf-8"
+      )
+      setOperationStatusText("已发起项目文件下载，请确认文件已保存。")
+    } catch {
+      setOperationStatusText("项目文件导出失败，请重试。")
+    }
   }
 
   const handleInsertPlainText = ({
@@ -894,8 +847,7 @@ export default function App() {
         requestFocus(firstImportedLineId, "speaker")
       }
 
-      setSaveStatus("saving")
-      setSaveStatusText(`已从纯文本插入 ${importedLines.length} 行`)
+      setOperationStatusText(`已从纯文本插入 ${importedLines.length} 行`)
 
       return {
         ...currentProject,
@@ -921,14 +873,12 @@ export default function App() {
       try {
         parsedValue = JSON.parse(rawText) as unknown
       } catch {
-        setSaveStatus("error")
-        setSaveStatusText("导入失败：JSON 格式错误。")
+        setOperationStatusText("导入失败：JSON 格式错误。")
         return
       }
 
       if (!validateProjectLike(parsedValue)) {
-        setSaveStatus("error")
-        setSaveStatusText("导入失败：文件不是有效的项目文件。")
+        setOperationStatusText("导入失败：文件不是有效的项目文件。")
         return
       }
 
@@ -939,10 +889,9 @@ export default function App() {
       }
 
       const stampedImportedProject = stampProjectMeta(importedProject)
-      replaceProjectState(stampedImportedProject, "已导入，等待自动保存")
+      replaceProjectState(stampedImportedProject, "已导入项目")
     } catch {
-      setSaveStatus("error")
-      setSaveStatusText("导入失败：文件不是有效的项目文件。")
+      setOperationStatusText("导入失败：文件不是有效的项目文件。")
     }
   }
 
@@ -955,7 +904,7 @@ export default function App() {
       return
     }
 
-    replaceProjectState(createBlankProject(), "已新建空白项目，等待自动保存")
+    replaceProjectState(createBlankProject(), "已新建空白项目")
   }
 
   const handleResetToDefaultProject = () => {
@@ -968,22 +917,20 @@ export default function App() {
     }
 
     const resetProject = stampProjectMeta(ensureProjectHasLine(migrateProject(defaultProject)))
-    replaceProjectState(resetProject, "已重置为示例项目，等待自动保存")
+    replaceProjectState(resetProject, "已重置为示例项目")
   }
 
   const handleClearLocalProject = () => {
     const didClear = storage.clear()
 
     if (!didClear) {
-      setSaveStatus("error")
-      setSaveStatusText("清除失败")
+      setOperationStatusText("清除失败")
       return
     }
 
-    autosaveSuspendedSnapshotRef.current = JSON.stringify(projectRef.current)
-    lastPersistedSnapshotRef.current = null
-    setSaveStatus("idle")
-    setSaveStatusText("本地自动保存已清除")
+    autosave.suspend()
+
+    setOperationStatusText("本地自动保存已清除")
   }
 
   const handleSearchQueryChange = (value: string) => {
@@ -1263,17 +1210,18 @@ export default function App() {
     }
   }, [project.lines, searchMatches.length])
 
-  if (recovery) return <RecoveryPanel recovery={recovery} statusText={saveStatusText}
+  if (recovery) return <RecoveryPanel recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
     onBackup={() => {
       if (recovery.kind !== "invalid") return
       const started = downloadRecoveryBackup(recovery.raw)
-      setSaveStatus(started ? "idle" : "error")
-      setSaveStatusText(started ? "已发起原始数据下载，请确认文件已保存。" : "备份下载失败，原始数据仍受保护，请重试。")
+
+      setOperationStatusText(started ? "已发起原始数据下载，请确认文件已保存。" : "备份下载失败，原始数据仍受保护，请重试。")
     }}
     onCreate={handleCreateBlankProject} onReset={handleResetToDefaultProject} onImport={handleImportProjectFile} />
 
   return (
     <div className={`app-shell ${isOutlineCollapsed ? "is-outline-collapsed" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
+      {saveState.hasFailure && <AutosaveFailureNotice onRetry={() => autosave.flush()} onExport={handleExportProjectFile} />}
       <Outline
         structure={scriptStructure}
         isCollapsed={isOutlineCollapsed}
@@ -1339,7 +1287,10 @@ export default function App() {
         activeSpeakers={orderedActiveSpeakers}
         characters={project.characters}
         typewriterMode={typewriterMode}
-        saveStatusText={saveStatusText}
+        saveStatusText={autosaveStatusText(saveState)}
+        operationStatusText={operationStatusText}
+        canRetrySave={saveState.hasFailure}
+        onRetrySave={() => autosave.flush()}
         searchQuery={searchQuery}
         replaceValue={replaceValue}
         searchMatchCount={searchMatches.length}

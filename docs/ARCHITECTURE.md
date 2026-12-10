@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1 已更新恢复与写入边界，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2 已更新恢复、写入边界及自动保存，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -12,7 +12,7 @@
 
 ## 2. 核心更新与历史
 
-入口 [src/App.tsx](../src/App.tsx)：`project` 为当前文档；`projectRef` 为事件读取桥梁，`setProjectDirect` 同步两者。输入通过 `handleContentChange/handleSpeakerChange` 和 `updateProjectLive` 复制数组并替换目标行。
+入口 [src/App.tsx](../src/App.tsx)：`project` 为当前文档；`projectRef` 为事件读取桥梁，`setProjectDirect` 同步两者，并立即把同一个不可变项目引用交给自动保存调度器（不等待 React effect）；调度器不提供独立的正文编辑来源。输入通过 `handleContentChange/handleSpeakerChange` 和 `updateProjectLive` 复制数组并替换目标行。
 
 ```text
 LineEditor 输入 → beginProjectEdit → live 更新 project
@@ -51,7 +51,10 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - S1：每个 App 创建一个 createProjectStorage，invalid/unavailable 初始关闭写入闸门；save/clear 均检查闸门。恢复失败只渲染 [RecoveryPanel](../src/components/RecoveryPanel.tsx)，不挂载 Editor/RightPanel；全局项目快捷键也被阻断。内存初始化占位不作为可编辑项目或保存源。UI 偏好存储独立于项目槽。
 - S1：新建/重置/导入的确认文案明确替换受保护原文；在恢复阻断时，候选校验成功后 replaceProjectState 经 replaceAfterConfirmation 重读可访问性并实际写入，成功才开放闸门、清理历史并切项目；失败保持保护。普通无数据/合法恢复及正常项目切换仍沿原流程。
 - [recoveryBackup.ts](../src/utils/recoveryBackup.ts) 将捕获原文作为 text/plain 下载，异常返回 false；界面仅报告“已发起下载”，不承诺磁盘已保存。不可读时无备份按钮，可刷新重试。
-- 当前 App 保存 effect 在闸门开放后每次项目变化即 JSON 序列化，再防抖 700ms；无最大等待、项目 pagehide 补写或多窗口保护。项目下载会复用 saved 状态，可能掩盖自动保存失败。
+- S2：[autosave.ts](../src/utils/autosave.ts) 的 createAutosave 以引用/修改版本跟踪最新项目及成功持久化版本；每次 update 只更新引用、状态和计时器，700ms 尾随防抖与首个待保存变更起 3000ms 期限并行。仅实际 write 时生成快照并经 S1 storage.save 序列化一次；失败保留 dirty/失败状态，后续编辑、生命周期或手动重试可以再次保存，不在空闲失败时无限重试。参数为当前实现选择，非绝对实时保障。
+- bindAutosaveLifecycle 监听 document.visibilitychange(hidden) 和 window.pagehide，补写最新引用；去重已成功版本。清理只移除监听/取消计时器，不把 StrictMode effect 清理当退出保存。新建/导入/重置经 replace 取消旧期限并建立新版本；S1 明确替换已写成功时直接标记该版本已保存。遗留 clear 使用 suspend，直到下次实际变更才重新保存。
+- [projectSaveSnapshot.ts](../src/utils/projectSaveSnapshot.ts) 为自动保存与项目导出共用同步快照入口：共享不可变 lines、复制外层/meta；按现有名称规则补缺失角色资料，保留已有资料/排序，不修改活动项目、DOM 焦点、原生历史或编辑事务。S1 阻断后明确替换也通过此快照写入。正式 speaker trim、资料清理和完整模型校验仍留 D1/R1，不新增 pending speaker 文件格式。
+- SavePanel 的本地保存状态来自调度器，导入/下载等提示由独立 operationStatusText 维护；下载成功发起不改变已持久化版本。失败保留提示并提供重试；[AutosaveFailureNotice.tsx](../src/components/AutosaveFailureNotice.tsx) 在折叠面板外显示非模态警示，不主动抢焦点。visibility/pagehide 是尽力补写，进程终止、后台节流、存储权限/配额失败仍有限制。S3 多窗口保护尚未实施。
 - [projectValidation.ts](../src/utils/projectValidation.ts) 校验宽松；[projectMigration.ts](../src/utils/projectMigration.ts) 补默认、规范旧角色值、限数字，但不去重 ID；S1 恢复/导入边界会拒绝显式非 1 版本，但迁移器自身不负责版本判断；空角色导出 ID 补非空默认。角色字典存在继承属性边界。
 - [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目替换 key 重建 Editor/Outline，但未统一清理全部工具草稿/异步请求。
 - [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，当前跳过 `#endmenu`。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。

@@ -41,6 +41,9 @@ type RightPanelProps = {
   onBeginCharacterEdit: () => void
   onEndCharacterEdit: () => void
   saveStatusText: string
+  operationStatusText: string
+  canRetrySave: boolean
+  onRetrySave: () => void
   onProjectTitleChange: (title: string) => void
   searchQuery: string
   replaceValue: string
@@ -121,6 +124,9 @@ export function RightPanel({
   onBeginCharacterEdit,
   onEndCharacterEdit,
   saveStatusText,
+  operationStatusText,
+  canRetrySave,
+  onRetrySave,
   onProjectTitleChange,
   searchQuery,
   replaceValue,
@@ -170,6 +176,9 @@ export function RightPanel({
         <SavePanel
           projectTitle={project.title}
           statusText={saveStatusText}
+          operationStatusText={operationStatusText}
+          canRetrySave={canRetrySave}
+          onRetrySave={onRetrySave}
           onProjectTitleChange={onProjectTitleChange}
           onExportProjectFile={onExportProjectFile}
           onImportProjectFile={onImportProjectFile}

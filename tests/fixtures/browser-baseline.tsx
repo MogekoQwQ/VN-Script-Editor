@@ -17,18 +17,46 @@ let commits = 0
 let renderMs = 0
 let lastInput: unknown = null
 let projectWriteAttempts = 0
+let projectSerializations = 0
+let measurementStart = performance.now()
+let writes: { ms: number; success: boolean; line4?: { speaker: string; content: string } }[] = []
+let lifecycle: { ms: number; type: string; visibility: string }[] = []
+let inputs: number[] = []
+for (const type of ["visibilitychange", "pagehide"]) {
+  const target = type === "visibilitychange" ? document : window
+  target.addEventListener(type, () => {
+    lifecycle.push({ ms: performance.now() - measurementStart, type, visibility: document.visibilityState })
+    report()
+  })
+}
 // Fault injection is confined to this isolated test page, before App mounts.
 const nativeGet = Storage.prototype.getItem
 const nativeSet = Storage.prototype.setItem
-const fault = sessionStorage.getItem("baseline-storage-fault")
+let fault = sessionStorage.getItem("baseline-storage-fault")
+const nativeStringify = JSON.stringify
+JSON.stringify = ((value, replacer, space) => {
+  if (value && Array.isArray(value.lines) && value.settings) projectSerializations++
+  return nativeStringify(value, replacer, space)
+}) as typeof JSON.stringify
 Storage.prototype.getItem = function(key) {
   if (this === localStorage && key === STORAGE_KEY && fault === "read") throw Error("test read failure")
   return nativeGet.call(this, key)
 }
 Storage.prototype.setItem = function(key, value) {
-  if (this === localStorage && key === STORAGE_KEY) projectWriteAttempts++
-  if (this === localStorage && key === STORAGE_KEY && fault === "write") throw Error("test write failure")
-  return nativeSet.call(this, key, value)
+  const projectSlot = this === localStorage && key === STORAGE_KEY
+  if (projectSlot) {
+    projectWriteAttempts++
+    if (fault === "write") {
+      writes.push({ ms: performance.now() - measurementStart, success: false })
+      throw Error("test write failure")
+    }
+  }
+  nativeSet.call(this, key, value)
+  if (projectSlot) {
+    writes.push({ ms: performance.now() - measurementStart, success: true, line4: JSON.parse(value).lines?.[4] })
+    writes = writes.slice(-50)
+    report()
+  }
 }
 if (fault === "backup") URL.createObjectURL = () => { throw Error("test backup failure") }
 function report() {
@@ -37,7 +65,8 @@ function report() {
     environment: { userAgent: navigator.userAgent, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio },
     mountedRows: rows.length,
     editorControls: document.querySelectorAll(".line-editor input,.line-editor textarea").length,
-    commits, renderMs: Math.round(renderMs * 100) / 100, lastInput,
+    commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, writes, lifecycle, inputs,
+    focus: document.activeElement?.getAttribute("aria-label"),
     storage: (() => {
       const raw = nativeGet.call(localStorage, STORAGE_KEY)
       return { fault, projectWriteAttempts, raw: raw && raw.length > 1000 ? `${raw.length} chars` : raw }
@@ -59,9 +88,18 @@ function button(label: string, action: () => void, preserveFocus = false) {
   controls.append(el)
 }
 button("隐藏测量栏", () => { controls.hidden = true })
-button("载入万行样本", () => { localStorage.setItem(STORAGE_KEY, JSON.stringify(createRepresentativeLongProject())); location.reload() })
+button("载入万行样本", () => seed(JSON.stringify(createRepresentativeLongProject())))
 button("读取 DOM 基线", report, true)
-button("清零测量", () => { commits = 0; renderMs = 0; lastInput = null; report() }, true)
+button("清零测量", () => {
+  commits = 0; renderMs = 0; lastInput = null; projectSerializations = 0
+  projectWriteAttempts = 0; writes = []; lifecycle = []; inputs = []; measurementStart = performance.now(); report()
+}, true)
+button("模拟保存写入失败", () => { fault = "write"; report() }, true)
+button("解除保存写入故障", () => { fault = ""; report() }, true)
+button("模拟 pagehide 补写", () => { window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })); report() }, true)
+button("保留焦点导出项目", () => {
+  Array.from(document.querySelectorAll<HTMLButtonElement>(".save-panel button")).find(el => el.textContent === "导出项目")?.click()
+}, true)
 function seed(raw: string | null, fault = "") {
   sessionStorage.setItem("baseline-storage-fault", fault)
   if (raw === null) localStorage.removeItem(STORAGE_KEY)
@@ -90,6 +128,8 @@ document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return
   if (!event.target.closest(".line-editor")) return
   const start = performance.now()
+  inputs.push(start - measurementStart)
+  inputs = inputs.slice(-100)
   requestAnimationFrame(() => { lastInput = { inputEventToNextRafMs: performance.now() - start }; report() })
 }, true)
 createRoot(document.getElementById("root")!).render(

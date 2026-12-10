@@ -3,6 +3,9 @@ import { useRef, type ChangeEvent } from "react"
 type SavePanelProps = {
   projectTitle: string
   statusText: string
+  operationStatusText: string
+  canRetrySave: boolean
+  onRetrySave: () => void
   onProjectTitleChange: (title: string) => void
   onExportProjectFile: () => void
   onImportProjectFile: (file: File) => void | Promise<void>
@@ -23,6 +26,9 @@ const TEXT = {
 export function SavePanel({
   projectTitle,
   statusText,
+  operationStatusText,
+  canRetrySave,
+  onRetrySave,
   onProjectTitleChange,
   onExportProjectFile,
   onImportProjectFile,
@@ -50,12 +56,14 @@ export function SavePanel({
       </label>
       <div className="stats-list">
         <div className="stats-row">
-          <span>{TEXT.status}</span>
-          <strong className="stats-value save-status-text">{statusText}</strong>
+          <span className="save-status-label">{TEXT.status}</span>
+          <strong role="status" aria-live="polite" className="stats-value save-status-text">{statusText}</strong>
         </div>
       </div>
 
+      {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
       <div className="panel-actions">
+        {canRetrySave && <button type="button" onClick={onRetrySave}>重试本地保存</button>}
         <button type="button" onClick={onExportProjectFile}>
           {TEXT.export}
         </button>
