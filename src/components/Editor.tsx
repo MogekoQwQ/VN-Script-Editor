@@ -128,10 +128,9 @@ export function Editor(props: EditorProps) {
   const visibleLines = useMemo(() => lines.filter((line) => !hidden.has(line.id)), [lines, hidden])
   const visibleIndexes = useMemo(() => new Map(visibleLines.map((line, index) => [line.id, index])), [visibleLines])
   const editingIndex = editingTarget ? visibleIndexes.get(editingTarget.lineId) ?? -1 : -1
-  const editingContentDisabled = editingTarget?.field === "content" && editingIndex >= 0 && visibleLines[editingIndex].speaker.trim() === "#endmenu"
   useEffect(() => {
-    if (editingTarget && (editingIndex < 0 || editingContentDisabled)) handleEndTextEdit()
-  }, [editingTarget, editingIndex, editingContentDisabled, handleEndTextEdit])
+    if (editingTarget && editingIndex < 0) handleEndTextEdit()
+  }, [editingTarget, editingIndex, handleEndTextEdit])
   const getItemKey = useCallback((index: number) => visibleLines[index].id, [visibleLines])
   const rangeExtractor = useCallback((range: Parameters<typeof defaultRangeExtractor>[0]) => {
     const indexes = defaultRangeExtractor(range)
@@ -284,7 +283,6 @@ export function Editor(props: EditorProps) {
   }
 
   const handleSwitchTextField = (lineId: string, currentField: FocusField) => {
-    if (currentField === "speaker" && lines.find((line) => line.id === lineId)?.speaker.trim() === "#endmenu") return
     ;(document.activeElement as HTMLElement | null)?.blur()
     requestEdit(lineId, currentField === "speaker" ? "content" : "speaker", 0)
   }

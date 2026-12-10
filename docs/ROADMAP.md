@@ -134,12 +134,9 @@
 
 ### E1 · endmenu 保留（P2）
 
-- 现状：当前清空/禁编辑/阅读稿跳过。
-- 目标：[行类型规则](./SPEC.md#lines)全入口一致。
-- 建议方向：移除 speakerCommit 清空、Editor/LineEditor 禁用与 Tab 限制，使用备注视觉及阅读稿开关，结构分类仍是 Menu。
-- 前置：无；不必等 H2。
-- 验收：手输、替换、插入、复制、导入、保存恢复 content；Ren'Py 不输出、阅读稿开关生效；旧清空测试明确替换新契约。
-- 状态：待实施。
+- 实现：结束标记保留正文、允许编辑和 Tab 切换，使用备注样式；阅读稿按 includeNotes，Ren’Py 仅结束结构，不输出正文。
+- 验收：endmenu/menu/menuInteraction 三文件、应用类型检查及 Chromium 输入/Tab/备注样式通过；保存、迁移、复制和纯文本入口有保真断言。
+- 状态：已完成（2026-12-11），见 [阶段 4 记录](./TESTING.md#stage4-current)。
 
 <a id="u1"></a>
 

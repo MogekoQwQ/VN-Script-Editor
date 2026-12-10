@@ -13,7 +13,7 @@ const typed = { ...before, lines: [{ ...before.lines[0], speaker: " #endmenu " }
 assert.equal(typed.lines[0].content, before.lines[0].content, "Typing must not clear content before commit")
 const committed = commitLineSpeaker(typed, "a")
 assert.equal(committed.lines[0].speaker, "#endmenu")
-assert.equal(committed.lines[0].content, "")
+assert.equal(committed.lines[0].content, before.lines[0].content, "E1 preserves content when changing row type")
 assert.deepEqual(Object.keys(committed.characters), [], "R1 cleans profiles after the last role becomes a marker")
 assert.equal(commitLineSpeaker(committed, "a"), committed, "Blur/Enter duplicate commits must be idempotent")
 assert.equal(commitLineSpeaker(committed, "missing"), committed)

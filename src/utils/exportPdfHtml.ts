@@ -48,8 +48,7 @@ export function buildPrintableHtml(
       const speaker = normalizeSpeaker(line.speaker)
       const content = line.content.trim()
 
-      if (isMenuSpeaker(speaker)) {
-        if (speaker === "#endmenu") return ""
+      if (isMenuSpeaker(speaker) && speaker !== "#endmenu") {
         return `<p class="vn-line"><strong>${speaker === "#menu" ? "Menu" : "选项"}：</strong>${formatHtmlText(content)}</p>`
       }
 
@@ -67,7 +66,7 @@ export function buildPrintableHtml(
         return `<${tag}>${escapeHtml(content)}</${tag}>`
       }
 
-      if (isNoteSpeaker(speaker)) {
+      if (isNoteSpeaker(speaker) || speaker === "#endmenu") {
         if (!options.includeNotes) {
           return ""
         }

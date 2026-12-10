@@ -5,7 +5,7 @@ export function commitLineSpeaker(project: VNProject, lineId: string): VNProject
   const target = project.lines.find((line) => line.id === lineId)
   if (!target) return project
   const speaker = target.speaker.trim()
-  const content = speaker === "#endmenu" ? "" : target.content
+  const content = target.content
   if (speaker === target.speaker && content === target.content) return synchronizeProjectCharacters(project)
   return synchronizeProjectCharacters({
     ...project,

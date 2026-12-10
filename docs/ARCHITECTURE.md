@@ -72,7 +72,7 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - 焦点、范围与内部剪贴板 setter 同步更新 ref/state，异步入口无需等待 effect。粘贴在 await 前固定原选区末行（原文顺序）的 ID、内部剪贴板引用及请求标识；返回后核对权限、session、最新请求、位置世代和目标存在性。主动换位置/进入或继续字段编辑使该粘贴取消并提示，不能重定向或抢新焦点；目标删除不回退文末。有效结果仍经原 commitProjectUpdate 形成一次事务。
 - 同类请求后发优先（即使新请求失败或被取消，也不回退旧请求）；paste/import 分通道，成功安装项目再统一使旧操作失效。导入 file.text 完成后核对身份，沿 D1 解析/迁移候选，再确认替换；读取期间项目引用变化会在确认中提示替换最新内容。旧成功/错误均不发布提示。SavePanel/RecoveryPanel 捕获 File 后同步清空 input，再等待读取，避免旧完成回调清除新选择；不强制活动字段失焦。
 - [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目会话 key 重建 Editor/Outline/RightPanel，清理原工具会话；收起草稿仍会卸载丢失。S3 权限变更与 A1 会话/请求检查共同隔离旧异步结果。
-- [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，当前跳过 `#endmenu`。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。
+- [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，`#endmenu` 按备注选项输出。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。
 - `handleClearLocalProject` 和 props 链没有 UI 入口；初始化失败不再调用删除；遗留 callback 仅调用受闸门保护的 storage.clear，独立清理见 C1。
 - [vite.config.ts](../vite.config.ts) 统一 Pages base/PWA 路径；[deploy-pages.yml](../.github/workflows/deploy-pages.yml) 对 main push 构建部署。根目录生成的 vite.config.js/d.ts、tsbuildinfo、dist 已忽略，不是另一套业务源代码。
 

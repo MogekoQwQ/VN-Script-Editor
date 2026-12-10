@@ -42,7 +42,7 @@ type LineEditorProps = {
 function getLineVariant(speaker: string) {
   const headingLevel = getHeadingLevel(speaker)
   if (headingLevel) return `heading-${headingLevel}`
-  if (isNoteSpeaker(speaker)) return "note"
+  if (isNoteSpeaker(speaker) || speaker.trim() === "#endmenu") return "note"
   if (isNarrationSpeaker(speaker)) return "narration"
   return "dialogue"
 }
@@ -75,7 +75,6 @@ function LineEditorComponent(props: LineEditorProps) {
   const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false)
   const contentElementRef = useRef<HTMLTextAreaElement | null>(null)
   const variant = getLineVariant(line.speaker)
-  const isEndMenu = line.speaker.trim() === "#endmenu"
   const filteredSpeakerOptions = useMemo(() => {
     if (!isSpeakerFocused) return []
     return filterSpeakerSuggestions(speakerOptions, line.speaker)
@@ -139,7 +138,7 @@ function LineEditorComponent(props: LineEditorProps) {
       </div>
       <div className="line-content-cell">
         {props.foldSummary ? <span className="fold-summary">（{props.foldSummary}）</span> : null}
-        {editingField === "content" && !isEndMenu ? <textarea ref={(element) => { contentElementRef.current = element; assignRef(contentInputRef, element) }} className="line-content-textarea line-content-field" value={line.content} rows={1} wrap="soft" aria-label="脚本内容" placeholder="输入脚本内容"
+        {editingField === "content" ? <textarea ref={(element) => { contentElementRef.current = element; assignRef(contentInputRef, element) }} className="line-content-textarea line-content-field" value={line.content} rows={1} wrap="soft" aria-label="脚本内容" placeholder="输入脚本内容"
           onPointerDown={(event) => event.stopPropagation()}
           onChange={(event) => { onBeginTextEdit(); onContentChange(line.id, event.target.value); resizeTextarea(event.target) }}
           onFocus={() => { onBeginTextEdit(); onTextEditFocus(line.id) }} onBlur={onEndTextEdit}
@@ -148,9 +147,9 @@ function LineEditorComponent(props: LineEditorProps) {
             if (event.key === "Tab") { event.preventDefault(); onSwitchTextField(line.id, "content"); return }
             if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return }
             if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); onSpeakerCommit(line.id); onEndTextEdit(); onInsertBelow(line.id, "speaker") }
-          }} /> : <div className="line-content-display line-content-field" role="textbox" aria-label="脚本内容" aria-readonly="true" aria-disabled={isEndMenu} tabIndex={-1}
+          }} /> : <div className="line-content-display line-content-field" role="textbox" aria-label="脚本内容" aria-readonly="true" tabIndex={-1}
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => { if (!isEndMenu) requestEdit(event, "content", line.content) }}>{line.content ? <SearchHighlightedText text={line.content} matches={searchMatches} field="content" /> : (isEndMenu ? "\u00a0" : <span className="line-content-placeholder">输入脚本内容</span>)}</div>}
+            onClick={(event) => { requestEdit(event, "content", line.content) }}>{line.content ? <SearchHighlightedText text={line.content} matches={searchMatches} field="content" /> : <span className="line-content-placeholder">输入脚本内容</span>}</div>}
       </div>
     </div>
   )

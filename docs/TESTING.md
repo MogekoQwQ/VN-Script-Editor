@@ -366,3 +366,10 @@ node --input-type=module -e "import {build} from 'esbuild'; import {spawnSync} f
 ```
 
 H2 Chromium 同一隔离源/环境、10000 行样本：清零后在 stress_4 连续键入 H2longsession123，Esc 结束；一次项目 undo 恢复“短句。”，redo 恢复整段；再次进入/退出不改文字，再 undo 仍撤销正文。夹具直接监测 lines 数组 JSON 序列化：0 次；期间自动保存项目序列化/成功写入各 1 次，观察时挂载 20 行、退出编辑后 0 个编辑控件。最后一次 input→下一 rAF 约 69.7ms，仅该输入样本且含 Profiler/夹具开销，不能推断所有输入延迟或整体性能问题已解决；F1/L1 等仍待实施。本轮未完成所有功能人工回归、系统中文 IME、PWA/BFCache 或深度性能专项，生产构建未运行。
+
+
+<a id="stage4-current"></a>
+
+## 阶段 4 实施验证（2026-12-11）
+
+E1 基准 8acd9bf + E1 工作树：三个相关逻辑测试及应用 noEmit 通过。Windows x64、内置 Chromium 158、1280×720/DPR1、127.0.0.1:5197 隔离 D1 样本；speaker Tab 可进入 endmenu content，输入 E1 后内容保留，DOM class 为 line-note。首次工具启动及导航超时后按实际页面状态继续成功，未操作真实用户数据。阅读稿选项、Ren’Py 不输出正文及迁移/保存/复制/纯文本保真有逻辑断言；真实打印未测。旧清空断言按已确认 E1 契约改为保留，并保留其他标记/历史断言。
