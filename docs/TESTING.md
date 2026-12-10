@@ -381,3 +381,13 @@ Q1 基准 a9633b3 + Q1 工作树：search/searchHighlights/editorUi/characterSyn
 X1 基准 ce66394 + X1 工作树：`npm run test -- renpyRoundTrip plainText characterExportId` 四文件及应用 noEmit 通过。新增 4 类说话人×7 类正文的导出/解析/再次导出断言，覆盖长引号名称、引号内空白、Unicode、实际/字面换行、连续斜杠、未知转义及无效语句回退。只改变纯解析逻辑，复用 U1 的面板插入界面验证，未重复浏览器/PWA/打印等无关专项；没有把纯逻辑往返描述为实际 Ren’Py 引擎执行。
 
 C1 基准 64eb5ec + C1 工作树：`npm run test -- autosave projectStorage savePanel recoveryPanel readOnly singleWriter asyncProjectScope` 七文件及应用 noEmit 通过；删除旧清除接口的测试调用，改为确认接口不存在，保留保存/明确替换拒绝、原文零删除和角色/权限等其他断言。autosave 仍验证正常替换清旧期限、成功版本去重及新编辑保存。相同隔离 Chromium 新建为空白、重置为示例、D1 文件输入导入候选均成功；损坏 JSON 后模拟 pagehide，原 raw 不变、projectWriteAttempts=0，恢复闸门继续生效。未改变 UI/布局，不重复全面视觉/性能或生产构建。
+
+<a id="stage5-current"></a>
+
+## 阶段 5 验证（2026-12-11）
+
+L1 基准 32b7cc7 + L1 工作树；Windows x64、内置 Chromium 158、1280×720/DPR1、隔离源 127.0.0.1:5197。新增 `tests/fixtures/layout.html`，点击“执行布局矩阵”；`?highlight=mark` 强制关闭 Custom Highlight API 验证安全回退。三字号11/16/22、三行宽320/454/700、十类 speaker（四级标题/备注/endmenu/Menu/Option/空/长角色名）、六类正文（空、短句、尾随换行/空行、混排及无空格长文），每组切换 speaker/content/反馈展示态，比较行高、正文起点/宽高、说话人盒高及相邻行位置，容差0.1px。
+
+首轮发现总是补零宽字符在22px/#2/320宽时产生多余尾随空格换行；限定尾随换行后 Custom Highlight 1620 对照最大差0。原 mark 回退在11px/#1/320宽的长文多出21.515625px（一个排版行），按既定原则移除该回退，安全纯文本回退1620对照最大差0。此矩阵证明所测盒几何，并非穷尽字体/所有逐字符塑形或系统缩放。真实 App R1 样本内容切入前后高度80.171875、y249.234375不变；点击定位、连续键入 L1、Tab/Esc、项目撤销/重做保留正文通过。
+
+`npm run test -- textareaLayout lineBackground search` 四文件、此前 rowHeight、应用 noEmit 及 layout 夹具类型检查通过。补原生自适应不强制测量断言；搜索 SSR 测试按取消 mark 的明确契约改为保留完整转义文本，匹配坐标/替换等原断言保留。真实系统 IME、其他缩放/浏览器、原生历史专项未因矩阵而视为完成；不运行无关打印/PWA/生产构建。

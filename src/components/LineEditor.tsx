@@ -130,7 +130,7 @@ function LineEditorComponent(props: LineEditorProps) {
               if (isAutocompleteOpen && filteredSpeakerOptions[highlightedIndex]) { event.preventDefault(); applySpeakerOption(filteredSpeakerOptions[highlightedIndex].displayName); return }
               event.preventDefault(); commitSpeaker(); onInsertBelow(line.id, "speaker")
             }
-          }} /> : <div className="line-speaker-display" role="textbox" aria-label="说话人" aria-readonly="true" tabIndex={-1}
+          }} /> : <div className="line-speaker-display" title={line.speaker} role="textbox" aria-label="说话人" aria-readonly="true" tabIndex={-1}
             style={speakerColor ? { color: speakerColor } : undefined}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => requestEdit(event, "speaker", line.speaker)}><SearchHighlightedText text={line.speaker || "\u00a0"} matches={searchMatches} field="speaker" /></div>}
@@ -147,7 +147,7 @@ function LineEditorComponent(props: LineEditorProps) {
             if (event.key === "Tab") { event.preventDefault(); onSwitchTextField(line.id, "content"); return }
             if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return }
             if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); onSpeakerCommit(line.id); onEndTextEdit(); onInsertBelow(line.id, "speaker") }
-          }} /> : <div className="line-content-display line-content-field" role="textbox" aria-label="脚本内容" aria-readonly="true" tabIndex={-1}
+          }} /> : <div className="line-content-display line-content-field" data-trailing-newline={/[\r\n]$/.test(line.content)} role="textbox" aria-label="脚本内容" aria-readonly="true" tabIndex={-1}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => { requestEdit(event, "content", line.content) }}>{line.content ? <SearchHighlightedText text={line.content} matches={searchMatches} field="content" /> : <span className="line-content-placeholder">输入脚本内容</span>}</div>}
       </div>

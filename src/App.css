@@ -391,8 +391,8 @@ code {
 .virtual-script-row { position: absolute; top: 0; left: 0; width: 100%; display: flow-root; padding-bottom: 0.05rem; }
 .virtual-script-row:focus-within { z-index: 2; }
 .line-content-display { margin: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; }
-.line-content-display::after { content: "\200b"; }
-.line-speaker-display { margin: 0; border-bottom: 1px solid transparent; background: transparent; color: #5b6472; overflow-wrap: anywhere; }
+.line-content-display[data-trailing-newline="true"]::after { content: "\200b"; }
+.line-speaker-display { margin: 0; border-bottom: 1px solid transparent; background: transparent; color: #5b6472; }
 .line-content-placeholder { color: #a0a8b5; }
 .editor-scroll-area { overflow-anchor: none; }
 
@@ -586,10 +586,12 @@ code {
   resize: none;
   overflow-y: hidden;
   overflow-x: hidden;
-  border: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
   background: transparent;
   margin: 0;
-  min-height: 1.5em;
+  min-height: 1.7rem;
+  field-sizing: content;
 }
 
 .line-speaker-display,
@@ -601,6 +603,16 @@ code {
   font: inherit;
   line-height: inherit;
 }
+
+/* Both modes use one line box, including its transparent underline. */
+.line-speaker-display,
+.line-speaker-input {
+  height: max(1.7rem, calc(1em * 1.65 + 1px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.line-speaker-input { text-overflow: clip; }
 
 .line-content-textarea::placeholder {
   color: #a0a8b5;

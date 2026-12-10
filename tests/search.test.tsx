@@ -15,9 +15,9 @@ assert.deepEqual(findMatches(lines, "writer", { speaker: false, content: false }
 assert.deepEqual(findMatches(lines, ""), [])
 const matches = findMatches(lines, "writer")
 const html = renderToStaticMarkup(<SearchHighlightedText text={lines[0].content} matches={matches} field="content" />)
-assert.equal((html.match(/<mark /g) ?? []).length, 3)
-assert(html.includes('&lt;<mark class="search-text-highlight">writer</mark>&gt;'))
-assert(html.includes('WRITER</mark> &amp; &quot;text&quot;'))
+assert(!html.includes("<mark"), "Without Custom Highlight keep a single, unfragmented text run")
+assert(html.includes('writer &lt;writer&gt;'))
+assert(html.includes('WRITER &amp; &quot;text&quot;'))
 assert.equal(renderToStaticMarkup(<SearchHighlightedText text="Writer" matches={[]} field="speaker" />), "Writer")
 assert.equal(renderToStaticMarkup(<SearchHighlightedText text="Writer" matches={findMatches(lines, "writer", { speaker: false, content: true })} field="speaker" />), "Writer")
 console.log("Search scope, case-insensitive matches and escaped inline highlighting passed.")
@@ -46,7 +46,7 @@ assert.deepEqual(replaceAllOccurrences("aaa", "aa", "X"), { value: "Xa", count: 
 assert.deepEqual(replaceAllOccurrences("abc", "", "X"), { value: "abc", count: 0 })
 const unicode = [{ id: "u", speaker: "", content: "İ ABC" }]
 const marked = renderToStaticMarkup(<SearchHighlightedText text={unicode[0].content} matches={findMatches(unicode, "abc")} field="content" />)
-assert(marked.includes('İ <mark class="search-text-highlight">ABC</mark>'))
+assert.equal(marked, "İ ABC")
 console.log("Literal matching flags, original Unicode coordinates and replacement parity passed.")
 
 const source = migrateProject({ lines: names.map((speaker, i) => ({ id: String(i), speaker, content: "正文" })), characters: { 兰: "lan", 兰恩: "lane" } })

@@ -179,12 +179,10 @@
 
 ### L1 · 几何一致（P1 验证，P2 实施）
 
-- 现状：V1 已实测长 speaker 行在展示/编辑间 110.375↔32.984375px；短正文盒高 27.390625↔26px，超长正文亦有亚像素差；当前 Custom Highlight 和可见范围拖选未改变被测几何，mark 回退仍未实测。
-- 目标：[交互规范](./SPEC.md#interaction)与 [布局原则](../AGENTS.md#principles)。
-- 建议方向：单行省略 speaker、统一展示/控件排版、校正测量；优先 Custom Highlight，回退破坏几何则停止回退而非改行高。
-- 前置：V1；endmenu 场景与 E1 联合。
-- 验收：[几何验收](./TESTING.md#geometry)；反馈状态不触发重排，点击光标正确。
-- 状态：待实测和实施。
+- 实现：speaker 两态单行同高，展示省略并以 title 提示全名；正文统一边框/最小高度，Chromium 使用 field-sizing:content 保留分数行盒，旧浏览器继续 JS 测量。仅尾随换行补零宽占位，避免尾随空格额外折行。
+- 高亮：Custom Highlight 保持完整文字；真实矩阵已复现 mark 分片改变换行，故无该 API 时仅保留原文及查找定位，不绘制破坏排版的 mark。
+- 验收：三字号×三宽度×十类 speaker×六类内容×三状态共1620对照，Custom Highlight 与无 API 回退各 maxDelta=0；实际 App 输入、Tab、Esc、项目 undo/redo 通过，见 [阶段 5](./TESTING.md#stage5-current)。
+- 状态：已实施（2026-12-11）。本次覆盖 Chromium 158/DPR1；真实系统 IME、其他缩放及旧浏览器测高仍待专项，未声明穷尽几何情况。
 
 <a id="f1"></a>
 

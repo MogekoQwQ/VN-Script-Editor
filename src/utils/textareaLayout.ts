@@ -5,6 +5,8 @@ let observer: ResizeObserver | null = null
 
 export function resizeTextarea(element: HTMLTextAreaElement | null, immediate = false) {
   if (!element) return
+  // Native sizing preserves fractional line boxes, and follows fonts/width without forced layout.
+  if (typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content")) return
   if (immediate) {
     pending.delete(element)
     element.style.height = "0px"
@@ -31,6 +33,7 @@ function queueResize(element: HTMLTextAreaElement) {
 }
 
 export function observeTextareaWidth(element: HTMLTextAreaElement) {
+  if (typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content")) return () => {}
   if (typeof ResizeObserver === "undefined") {
     const handleResize = () => queueResize(element)
     window.addEventListener("resize", handleResize)

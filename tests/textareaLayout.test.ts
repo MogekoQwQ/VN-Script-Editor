@@ -61,3 +61,13 @@ resizeTextarea(editing, true)
 flush()
 assert.deepEqual(operations, ["editing:write:0px", "editing:read", "editing:write:162px"], "Synchronous resizing replaces a queued resize rather than collapsing the editor again")
 console.log("Textarea batching, width-only observation and unmount cleanup passed.")
+
+// Chromium native content sizing must not write integer scrollHeight over fractional line boxes.
+Object.defineProperty(globalThis, "CSS", { configurable: true, value: { supports: () => true } })
+operations.length = 0
+resizeTextarea(editing, true)
+resizeTextarea(editing)
+const cleanupNative = observeTextareaWidth(editing)
+cleanupNative()
+assert.deepEqual(operations, [])
+assert.equal(frames.length, 0)

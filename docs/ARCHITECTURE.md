@@ -28,8 +28,8 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - [Editor.tsx](../src/components/Editor.tsx)：可见行、foldable blocks、折叠集、虚拟列表、editingTarget、focus/scroll request、gutter 拖选、范围隐藏保护。
 - [LineEditor.tsx](../src/components/LineEditor.tsx)：展示文本/单字段 input 或 textarea、speaker 补全、按键与 blur；memo 比较器忽略多数回调，新增闭包依赖需检查陈旧回调风险。
 - overscan 10，编辑行通过 rangeExtractor 保留，避免离屏卸载编辑控件。当前 `visibleLines` 变化会重建 `getItemKey` 和可见索引，包括普通正文输入。
-- [rowHeight.ts](../src/utils/rowHeight.ts) 逐字估算未测行；虚拟器 ResizeObserver 实测挂载行。[textareaLayout.ts](../src/utils/textareaLayout.ts) 用共享帧/宽度观察调整活动 textarea，高度变化不反复触发自身。
-- [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。说话人展示目前仍可折行；V1 已实测长名称切入 input 会减小行高，正文两态亦有尺寸差异；完整几何/回退验收见 TESTING。
+- [rowHeight.ts](../src/utils/rowHeight.ts) 逐字估算未测行；虚拟器 ResizeObserver 实测挂载行。[textareaLayout.ts](../src/utils/textareaLayout.ts) 现代 Chromium 由 field-sizing:content 直接按原生排版自适应，避免整数 scrollHeight 引起分数行盒差异；不支持时才用共享帧/宽度观察调整活动 textarea。
+- [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。speaker 展示单行省略/title 与 input 同高；正文两态边框/最小高度一致，仅尾随换行补占位。L1 矩阵已验证，范围/限制见 TESTING。
 - [useScrollbarDrag.ts](../src/hooks/useScrollbarDrag.ts) 在原生滚动条拖动时冻结表面高度、暂停程序补偿，释放按行 ID/偏移恢复并保持贴底；不是关闭真实测高。
 - 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 每次扩选构造集合，App 焦点校正也扫描全文。
 - `typewriterMode` 居中依赖 activeLineId 和 visibleIndexes，因此普通输入可重复触发；主动 reveal 与历史恢复可能展开折叠，目标尚未满足。
@@ -44,7 +44,7 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - H1 的 `restoreHistoryFrame` 从当前资料/角色排序与恢复后的 lines 重新同步，已清理角色重新默认创建。历史不持有角色/设置，非正文设置也不会建立记录或清空 redo。R2 默认创建空 id，`resolveCharacterExportId` 统一计算实际输出；输入框 placeholder 仅展示默认值。
 - [speakerCommit.ts](../src/utils/speakerCommit.ts) 保留行类型切换前的 content；Editor/LineEditor 允许编辑 `#endmenu` 正文，采用 line-note 备注样式，Tab 可正常切换。
 - [search.ts](../src/utils/search.ts) 统一转义字面查询后使用 Unicode RegExp 获取原文 UTF-16 坐标；非敏感模式为简单大小写折叠，不做语言区域化、规范化或多字符展开。完整匹配检验起止恰好覆盖整个字段（包括尾随换行）；查找/高亮/计数/定位和替换共用匹配规则，替换文本按字面拼接。App 的匹配选项独立默认关闭并缓存，正式批量替换先提交活动字段再重新计算；项目历史只包含正文事务。
-- [SearchHighlightedText.tsx](../src/components/SearchHighlightedText.tsx)、[searchHighlights.ts](../src/utils/searchHighlights.ts) 优先 CSS Custom Highlight API，回退 mark；绘色不拆文字，回退实际断行待验。
+- [SearchHighlightedText.tsx](../src/components/SearchHighlightedText.tsx)、[searchHighlights.ts](../src/utils/searchHighlights.ts) 使用 CSS Custom Highlight API 保留原文字塑形与断行；L1 已证实 mark 分片会改变布局，移除该回退。不支持 API 时展示完整原文，查找计数/定位/替换照常。
 - [stats.ts](../src/utils/stats.ts) 用行对象 WeakMap 计数字符，树状数组查范围；普通编辑只重新计数变化行，但仍扫描数组确认变化。角色快照独立于选区；`calculateStats` 是测试全量对照，不应误删为废弃实现。
 - [RightPanel.tsx](../src/components/RightPanel.tsx) 的 Section 关闭会卸载子组件；[PlainTextInsertPanel.tsx](../src/components/PlainTextInsertPanel.tsx) 草稿/候选状态局部保存，草稿由 RightPanel 的 usePlainTextInsertDraft 持有，解析按文本/规则缓存，收起卸载 UI 但保留会话草稿。`importPlainText.ts` 负责有限格式解析与候选确认。
 
