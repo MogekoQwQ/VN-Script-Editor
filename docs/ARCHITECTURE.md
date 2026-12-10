@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2/S3/D1/A1/R1 已更新恢复、写入边界、自动保存、单写入者协调、项目校验迁移、异步会话隔离及完成操作后的角色同步，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。更新至 2026-12-11：阶段 1～4 及 L1/F1 已落地；具体差距和待验证事项见 [ROADMAP](./ROADMAP.md)。需求见 [SPEC](./SPEC.md)，测试方法/证据见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -16,7 +16,7 @@
 
 ```text
 LineEditor 输入 → beginProjectEdit → live 更新 project
-    → 角色/结构/搜索/统计派生 → Editor/Outline/RightPanel；setProjectDirect 同步排程保存
+    → 完成操作角色投影/增量文档索引/搜索/统计派生 → Editor/Outline/RightPanel；setProjectDirect 同步排程保存
 字段结束 → finalizePendingEdit
 独立行操作/替换 → commitProjectUpdate → finalize → commitProject
 ```
@@ -27,17 +27,19 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 
 - [Editor.tsx](../src/components/Editor.tsx)：可见行、foldable blocks、折叠集、虚拟列表、editingTarget、focus/scroll request、gutter 拖选、范围隐藏保护。
 - [LineEditor.tsx](../src/components/LineEditor.tsx)：展示文本/单字段 input 或 textarea、speaker 补全、按键与 blur；memo 比较器忽略多数回调，新增闭包依赖需检查陈旧回调风险。
-- overscan 10，编辑行通过 rangeExtractor 保留，避免离屏卸载编辑控件。当前 `visibleLines` 变化会重建 `getItemKey` 和可见索引，包括普通正文输入。
-- [rowHeight.ts](../src/utils/rowHeight.ts) 逐字估算未测行；虚拟器 ResizeObserver 实测挂载行。[textareaLayout.ts](../src/utils/textareaLayout.ts) 现代 Chromium 由 field-sizing:content 直接按原生排版自适应，避免整数 scrollHeight 引起分数行盒差异；不支持时才用共享帧/宽度观察调整活动 textarea。
+- overscan 10，编辑行通过 rangeExtractor 保留，避免离屏卸载编辑控件。可见 ID 顺序来自 DocumentIndex.order 与折叠集合，getItemKey/可见索引只在该顺序改变时更新；实际显示始终按索引读取最新 lines。
+- [rowHeight.ts](../src/utils/rowHeight.ts) 按不可变行 WeakMap 与字号/宽度/阅读宽度缓存逐字估算（每行只留一个排版变体）；公共 measureElement/ResizeObserver 实测挂载行，保留分数高度，不使用库默认整数舍入。变更行经公开 resizeItem 更新离屏尺寸；隐藏变更留在 pending 集合直到展开，删除则清理。全局排版调用 measure 清缓存，保留最近可见行/偏移，并在最多四个 rAF 内按实测校正；滚轮/触摸/点击/编辑区按键取消，卸载取消待执行帧。[textareaLayout.ts](../src/utils/textareaLayout.ts) 现代 Chromium 由 field-sizing:content 直接按原生排版自适应，避免整数 scrollHeight 引起分数行盒差异；不支持时才用共享帧/宽度观察调整活动 textarea。
 - [App.css](../src/App.css) 的 `.virtual-script-row` 承担实际行背景；active/selected 使用绘色、内阴影和绝对伪元素，没有按选区改 height/padding。此修复应保留。speaker 展示单行省略/title 与 input 同高；正文两态边框/最小高度一致，仅尾随换行补占位。L1 矩阵已验证，范围/限制见 TESTING。
 - [useScrollbarDrag.ts](../src/hooks/useScrollbarDrag.ts) 在原生滚动条拖动时冻结表面高度、暂停程序补偿，释放按行 ID/偏移恢复并保持贴底；不是关闭真实测高。
-- 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 每次扩选构造集合，App 焦点校正也扫描全文。
-- `typewriterMode` 居中依赖 activeLineId 和 visibleIndexes，因此普通输入可重复触发；主动 reveal 与历史恢复可能展开折叠，目标尚未满足。
+- 当前 `activeLineId/lastFocusedLineId`、选区端点、`isTextEditing`、Editor.editingTarget、请求及 DOM 焦点共同维护。`lineIdsInRange` 仍在范围/顺序变化时构造集合，使用共享索引解析端点；普通输入不重建。App 焦点合法性复用共享 Map，避免每次构造全文 Set；G2 仍负责后续范围端点模型。
+- `typewriterMode` 仍以 activeLineId/visibleIndexes 为居中条件，但 F1 已让后者在普通输入时稳定。H1 历史定位不展开，主动 reveal 可展开；输入增长和用户手滚暂停仍由后续 G1 协调。
 - [lineOperations.ts](../src/utils/lineOperations.ts) 解析完整范围、复制插入时生成新 ID；[clipboard.ts](../src/utils/clipboard.ts) 提供结构行/系统纯文本校验与原生读写。App 在读取前捕获粘贴目标，并按 A1 检查会话/请求及目标有效性；没有边缘自动滚动。
 
 ## 4. 结构、角色、查找与面板
 
-- [scriptStructure.ts](../src/utils/scriptStructure.ts) 同时构建标题/Menu 范围并生成错误/警告（包括依赖 content 的空 Option、无可执行剧情诊断）；[outline.ts](../src/utils/outline.ts)、[Outline.tsx](../src/components/Outline.tsx) 构建目录、协调新增折叠箭头默认值。目录独立于正文折叠，但当前清理/新增判定尚未验证历史恢复。
+- [documentIndex.ts](../src/utils/documentIndex.ts) 的 DocumentIndex 是 App 会话内派生缓存，不写正文：比较不可变行引用，按 ID 顺序稳定共享 Map；行投影 WeakMap 记录结构标记/是否非空。顺序或结构类型变化重新解析；Menu 范围相关的空/非空变化及 Option 空文字更新诊断；块几何相同则复用 blocks。普通非空正文输入不重建结构或目录。目录树仅在结构/标题、Menu/Option 文字变化时重建。
+- [scriptStructure.ts](../src/utils/scriptStructure.ts) 保留全量解析器作为实际导出校验及增量结果的测试对照；[outline.ts](../src/utils/outline.ts) 构建目录树，Outline 消费共享树并协调默认折叠。ExportPanel 复用共享诊断，不在普通编辑时再次扫描正文；实际点击 Ren’Py 输出仍重新校验最新正文。
+- [editorWork.ts](../src/utils/editorWork.ts) 提供可选计数订阅，隔离夹具记录结构解析/目录/顺序索引、估算查找/实际估算/DOM 测高次数。生产无订阅、不保留样本或启动计时器；不作为数据或布局来源。
 - [characterSync.ts](../src/utils/characterSync.ts) 的 `synchronizeProjectCharacters` 是完成操作后的统一同步器：speaker trim，按完整 lines 创建/保留/清理资料，清除无效排序引用并追加新角色；保留未变化行、资料、设置和项目引用，不改变 content。`finalizePendingEdit`、`commitProject`、speaker 提交、D1 迁移、历史恢复及保存快照复用。只在完成操作/实际保存时扫描；活动输入不逐字同步。
 - App 角色列表与 Editor 补全读取该完成操作投影的角色键，活动 speaker 中间字符串不更换资料行/候选。正文仍以最新完整 lines 为权威，角色表不能反向改写正文。`characters.ts` 保留安全字典查询、名称引用及候选/排序工具。
 - `renameProjectCharacter` 只在主动全局改名时迁移资料及排序，批量替换行 speaker；重名/无效名称原样返回并由角色行内反馈。Enter 统一 blur 提交，composition/229 不提前提交；冲突提示引导使用说话人范围、完整匹配、区分大小写及全部替换。普通单行修改、复制/纯文本插入及查找替换经同步器创建/清理，不迁移源资料；纯文本 ID hint 使用安全规范化名称键，仅补新角色。
@@ -51,7 +53,7 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 ## 5. 持久化、迁移与输出
 
 - 项目 localStorage 键：`vn-script-editor-current-project`；UI 键：`vn-script-editor-ui-state`。[projectStorage.ts](../src/utils/projectStorage.ts) 的 readLocalProject 返回 missing/valid/invalid（原文及原因）/unavailable，valid 结果携带原始 raw 供写入基线核对，不执行删除；显式 version 仅接受 1 或缺省旧格式。App.loadInitialProjectState 复用 D1 统一校验/迁移，诊断失败交给 S1 保护。
-- S1：每个 App 创建一个 createProjectStorage，invalid/unavailable 初始关闭写入闸门；save/clear 均检查恢复闸门、S3 写入授权及当前存储原文基线。恢复失败只渲染 [RecoveryPanel](../src/components/RecoveryPanel.tsx)，不挂载 Editor/RightPanel；全局项目快捷键也被阻断。内存初始化占位不作为可编辑项目或保存源。UI 偏好存储独立于项目槽。
+- S1：每个 App 创建一个 createProjectStorage，invalid/unavailable 初始关闭写入闸门；save 检查恢复闸门、S3 写入授权及当前存储原文基线。恢复失败只渲染 [RecoveryPanel](../src/components/RecoveryPanel.tsx)，不挂载 Editor/RightPanel；全局项目快捷键也被阻断。内存初始化占位不作为可编辑项目或保存源。UI 偏好存储独立于项目槽。
 - S1：新建/重置/导入的确认文案明确替换受保护原文；在恢复阻断时，候选校验成功后 replaceProjectState 经 replaceAfterConfirmation 重读可访问性并实际写入，成功才开放闸门、清理历史并切项目；失败保持保护。普通无数据/合法恢复及正常项目切换仍沿原流程。
 - [recoveryBackup.ts](../src/utils/recoveryBackup.ts) 将捕获原文作为 text/plain 下载，异常返回 false；界面仅报告“已发起下载”，不承诺磁盘已保存。不可读时无备份按钮，可刷新重试。
 - S2：[autosave.ts](../src/utils/autosave.ts) 的 createAutosave 以引用/修改版本跟踪最新项目及成功持久化版本；每次 update 只更新引用、状态和计时器，700ms 尾随防抖与首个待保存变更起 3000ms 期限并行。仅实际 write 时生成快照并经 S1 storage.save 序列化一次；失败保留 dirty/失败状态，后续编辑、生命周期或手动重试可以再次保存，不在空闲失败时无限重试。参数为当前实现选择，非绝对实时保障。
@@ -60,7 +62,7 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - SavePanel 的本地保存状态来自调度器，导入/下载等提示由独立 operationStatusText 维护；下载成功发起不改变已持久化版本。失败保留提示并提供重试；[AutosaveFailureNotice.tsx](../src/components/AutosaveFailureNotice.tsx) 在折叠面板外显示非模态警示，不主动抢焦点。visibility/pagehide 是尽力补写，进程终止、后台节流、存储权限/配额失败仍有限制。S3 协调见下文。
 - S3：[singleWriter.ts](../src/utils/singleWriter.ts) 以 `vn-script-editor-current-project:writer` 为锁名，使用同源 [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) 的 exclusive/ifAvailable；持锁回调等待释放 Promise。无排队接管、steal、心跳或超时抢占。启动先只读，缺少能力/申请失败保持只读可导出。
 - App 在持锁回调内重新 readLocalProject，storage.reset 更新原文基线，再 installProjectState 安装最新项目、清理历史/焦点/剪贴板并以会话 key 重挂载 Editor/Outline/RightPanel；完成后才发布 writer 状态、恢复 S2。初始化载入只作只读预览，不作为之后取得权限的保存源。非持有者不实时同步正文，只提示本地已更新，可主动重读/申请。
-- createProjectStorage 默认无权限，不再隐式允许写入。save/clear/明确替换均要求有效租约；每次实际写入前读取存储与 expectedRaw 精确比较，成功才推进基线。storage 事件只处理项目键/clear（忽略 UI/sessionStorage），focus/visible 时也核对；读取当前值以忽略过期事件载荷。发现变化撤销写权、取消保存定时器，保留当前内存用于导出，不自动用外部数据覆盖活动文本。
+- createProjectStorage 默认无权限，不再隐式允许写入。save/明确替换均要求有效租约；每次实际写入前读取存储与 expectedRaw 精确比较，成功才推进基线。storage 事件只处理项目键/clear（忽略 UI/sessionStorage），focus/visible 时也核对；读取当前值以忽略过期事件载荷。发现变化撤销写权、取消保存定时器，保留当前内存用于导出，不自动用外部数据覆盖活动文本。
 - WriterAccessNotice 提供状态、主动“保存并释放编辑权”和“重新读取并申请编辑权”。释放前补写失败则继续持锁以便重试/备份；真实 pagehide/freeze 必须释放，失败时保留 conflict 只读状态，pageshow/resume 不自动丢弃未保存副本。正常恢复重新申请并重读；仅 hidden 不释放。失效请求按权限 epoch 丢弃；StrictMode 重启先等待本实例过期请求释放，防止误持锁/自竞争。
 - UI 禁用正文编辑及项目资料/替换/行写操作；App 公共更新/历史入口同时检查实时权限，存储闸门是最终边界。字段文本原生复制、整行复制、查找导航、折叠、界面偏好及项目/Ren'Py/阅读稿导出保持可用。异步 file.text/剪贴板结果同时核对 S3 权限 epoch 与 A1 项目会话/请求；详见下文。
 - 限制：Web Locks 只协调遵守协议的同源存储分区实例。legacy/外部脚本不受锁约束，localStorage 比较与写入也不是原子 CAS；事件和写前核对用于发现/阻断已检测冲突，不能保证任意不遵守协议代码在检查后绝不插写。PWA 安装/真实 BFCache/系统冻结专项仍见 TESTING。
@@ -82,6 +84,6 @@ App 持有 project，Editor/Outline/RightPanel 消费文档及派生结果，输
 
 App 的 FocusField/请求类型来自 Editor，纯文本载荷类型来自面板；这是当前类型依赖，不是要求核心逻辑继续依赖 UI。state 与 projectRef、历史/交互 ref 并存，修改需检查同步时序、闭包和会话替换。实际布局由浏览器/CSS 实测与虚拟器估算共同完成，没有独立全文排版引擎。
 
-当前字数采用去除空白后的 JavaScript 字符串长度（UTF-16 单元）。历史、保存、目录和角色计算的具体热点及改造方案在 ROADMAP，未来架构落地后再更新本文件；不能提前把共享历史或一致保存快照写成实现事实。
+当前字数采用去除空白后的 JavaScript 字符串长度（UTF-16 单元）。历史/一致保存快照及 F1 已按上文实现；不可变数组更新、派生引用确认和统计仍有 O(N) 扫描，虚拟器仍可能重算位置或查询缓存，不应把“未重新逐字估算”写成“没有全文遍历”。剩余计划见 ROADMAP。
 
 当前没有独立的脚本行移动操作入口；SPEC 中移动行只规定未来操作的历史语义。

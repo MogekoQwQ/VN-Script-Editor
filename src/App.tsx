@@ -45,7 +45,7 @@ import {
   lookupCharacter,
   resolveCharacterDisplayOrder
 } from "./utils/characters"
-import { parseScriptStructure } from "./utils/scriptStructure"
+import { DocumentIndex } from "./utils/documentIndex"
 import { getStatisticsRange, ProjectStatsIndex } from "./utils/stats"
 import { loadEditorUiState, resolveCachedFocus, saveEditorUiState } from "./utils/editorUiStorage"
 import { useEditorUiCache } from "./hooks/useEditorUiCache"
@@ -240,7 +240,9 @@ export default function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeSpeakers = useMemo(() => Object.keys(project.characters), [project.characters])
-  const scriptStructure = useMemo(() => parseScriptStructure(project.lines), [project.lines])
+  const [documentIndex] = useState(() => new DocumentIndex())
+  const documentView = useMemo(() => documentIndex.update(project.lines), [documentIndex, project.lines])
+  const scriptStructure = documentView.structure
   const [statisticsIndex] = useState(() => new ProjectStatsIndex())
   const statistics = useMemo(() => statisticsIndex.update(project.lines), [statisticsIndex, project.lines])
   const rangeStats = useMemo(() => {
@@ -279,7 +281,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isCurrentSession()) return
-    const lineIds = new Set(project.lines.map((line) => line.id))
+    const lineIds = documentView.order.indexById
     const fallbackLineId =
       (activeLineId && lineIds.has(activeLineId) ? activeLineId : null) ??
       (lastFocusedLineId && lineIds.has(lastFocusedLineId) ? lastFocusedLineId : null) ??
@@ -1250,12 +1252,13 @@ export default function App() {
         isCollapsed={isOutlineCollapsed}
         onToggleCollapsed={() => setIsOutlineCollapsed((collapsed) => !collapsed)}
         key={`outline-${editorSession}`}
-        lines={project.lines}
+        tree={documentView.outline}
         activeLineId={activeLineId}
         onSelectLine={handleSelectOutlineLine}
       />
 
       <Editor
+        order={documentView.order}
         readOnly={!canEdit()}
         onRangeDragChange={dragging => { if (isCurrentSession()) setIsRangeDragging(dragging) }}
         onSelectChapter={(selection) => {
@@ -1301,6 +1304,7 @@ export default function App() {
       />
 
       <RightPanel
+        structure={scriptStructure}
         key={`tools-${editorSession}`}
         readOnly={!canEdit()}
         statistics={statistics}

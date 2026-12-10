@@ -1,3 +1,4 @@
+import type { ScriptStructure } from "../utils/scriptStructure"
 import { useLayoutEffect, useState, type ReactNode, type Ref } from "react"
 import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { AboutPanel } from "./AboutPanel"
@@ -15,6 +16,7 @@ import { loadEditorUiState, type SidebarSectionKey } from "../utils/editorUiStor
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
 type RightPanelProps = {
+  structure: ScriptStructure
   readOnly?: boolean
   statistics: StatsSnapshot
   rangeStats: RangeStats | null
@@ -104,6 +106,7 @@ function Section({ title, open, onToggle, children }: SectionProps) {
 }
 
 export function RightPanel({
+  structure,
   readOnly = false,
   statistics,
   rangeStats,
@@ -276,7 +279,7 @@ export function RightPanel({
         open={openSections.export}
         onToggle={() => toggleSection("export")}
       >
-        <ExportPanel readOnly={readOnly} project={project} onExportHeadingsChange={onExportHeadingsChange} />
+        <ExportPanel structure={structure} readOnly={readOnly} project={project} onExportHeadingsChange={onExportHeadingsChange} />
       </Section>
 
       <Section

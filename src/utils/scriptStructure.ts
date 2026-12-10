@@ -1,3 +1,4 @@
+import { recordEditorWork } from "./editorWork"
 import type { ScriptLine } from "../types"
 import { getHeadingLevel, isHeadingSpeaker, isNoteSpeaker } from "./lineTypes"
 
@@ -6,6 +7,7 @@ export type StructureIssue = { line: number; message: string; warning?: boolean 
 export type ScriptStructure = { blocks: ScriptBlock[]; issues: StructureIssue[] }
 
 export function parseScriptStructure(lines: ScriptLine[]): ScriptStructure {
+  recordEditorWork("structureParse")
   const blocks: ScriptBlock[] = []
   const issues: StructureIssue[] = []
   const stack: ScriptBlock[] = []

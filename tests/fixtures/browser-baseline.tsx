@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import { observeEditorWork } from "../../src/utils/editorWork"
 import React, { Profiler } from "react"
 import { createRoot } from "react-dom/client"
 import App from "../../src/App"
@@ -16,6 +18,9 @@ const controls = document.getElementById("baseline-controls")!
 controls.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#fff;border:1px solid #aaa;font:12px monospace;max-height:160px;overflow:auto;padding:6px"
 const output = document.createElement("pre")
 output.style.margin = "4px"
+let work: Record<string, number> = {}
+const stopWork = observeEditorWork(kind => { work[kind] = (work[kind] ?? 0) + 1 })
+import.meta.hot?.dispose(stopWork)
 let commits = 0
 let renderMs = 0
 let lastInput: unknown = null
@@ -71,7 +76,7 @@ function report() {
     mountedRows: rows.length,
     editorControls: document.querySelectorAll(".line-editor input,.line-editor textarea").length,
     pendingOperations: { files: pendingFiles.map(item => item.name), paste: pendingClipboard.map(item => item.label) },
-    commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, lineArraySerializations, writes, lifecycle, inputs,
+    work, commits, renderMs: Math.round(renderMs * 100) / 100, lastInput, projectSerializations, lineArraySerializations, writes, lifecycle, inputs,
     focus: document.activeElement?.getAttribute("aria-label"),
     storage: (() => {
       const raw = nativeGet.call(localStorage, STORAGE_KEY)
@@ -102,6 +107,7 @@ button("隐藏测量栏", () => { controls.hidden = true })
 button("载入万行样本", () => seed(JSON.stringify(createRepresentativeLongProject())))
 button("读取 DOM 基线", report, true)
 button("清零测量", () => {
+  work = {}
   commits = 0; renderMs = 0; lastInput = null; projectSerializations = 0; lineArraySerializations = 0
   projectWriteAttempts = 0; writes = []; lifecycle = []; inputs = []; measurementStart = performance.now(); report()
 }, true)

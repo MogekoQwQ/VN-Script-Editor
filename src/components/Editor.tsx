@@ -1,8 +1,9 @@
+import type { DocumentOrder } from "../utils/documentIndex"
 import { visibleHistoryTarget } from "../utils/history"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual"
 import { useScrollbarDrag } from "../hooks/useScrollbarDrag"
-import { estimateRowHeight } from "../utils/rowHeight"
+import { RowHeightCache, measureScriptRow } from "../utils/rowHeight"
 import type { CharacterMap, ScriptLine } from "../types"
 import type { LineRangeSelection } from "../utils/lineOperations"
 import { isCharacterSpeakerName } from "../utils/lineTypes"
@@ -20,6 +21,7 @@ export type FocusRequest = { lineId: string; field: FocusField; requestKey: stri
 export type ScrollRequest = { lineId: string; requestKey: string; reveal?: boolean }
 
 type EditorProps = {
+  order: DocumentOrder
   readOnly?: boolean
   onRangeDragChange: (dragging: boolean) => void
   onSelectChapter: (range: LineRangeSelection) => void
@@ -55,7 +57,7 @@ type EditorProps = {
 
 export function Editor(props: EditorProps) {
   const {
-    lines, structure, characters, readingWrapChars, editorFontSize, lineRangeSelection, activeLineId,
+    lines, order, structure, characters, readingWrapChars, editorFontSize, lineRangeSelection, activeLineId,
     searchMatches, showSearchHighlights, typewriterMode, focusRequest, scrollRequest, isTextEditing,
     onTextEditFocus, onBlankLineClick, onBeginRangeSelection, onExtendRangeSelection,
     onSpeakerChange, onSpeakerCommit, onContentChange, onBeginTextEdit, onEndTextEdit,
@@ -92,7 +94,7 @@ export function Editor(props: EditorProps) {
     }
     return map
   }, [searchMatches, showSearchHighlights])
-  const foldableBlocks = useMemo(() => new Map(structure.blocks.filter((block) => block.complete && block.end > block.start).map((block) => [block.id, block])), [structure])
+  const foldableBlocks = useMemo(() => new Map(structure.blocks.filter((block) => block.complete && block.end > block.start).map((block) => [block.id, block])), [structure.blocks])
   const selectedHeading = useMemo(() => {
     if (!lineRangeSelection || lineRangeSelection.anchorLineId !== lineRangeSelection.focusLineId) return undefined
     return structure.blocks.find((block) => block.kind === "heading" && block.id === lineRangeSelection.anchorLineId)
@@ -124,35 +126,37 @@ export function Editor(props: EditorProps) {
     })
   }
   const handleToggleFold = useCallback((lineId: string) => toggleFoldRef.current(lineId), [])
-  const hidden = useMemo(() => hiddenLineIds(lines, structure.blocks, collapsed), [lines, structure, collapsed])
-  const visibleLines = useMemo(() => lines.filter((line) => !hidden.has(line.id)), [lines, hidden])
-  const visibleIndexes = useMemo(() => new Map(visibleLines.map((line, index) => [line.id, index])), [visibleLines])
+  const hidden = useMemo(() => hiddenLineIds(lines, structure.blocks, collapsed), [order, structure.blocks, collapsed])
+  const visibleIds = useMemo(() => order.ids.filter(id => !hidden.has(id)), [order, hidden])
+  const visibleIndexes = useMemo(() => new Map(visibleIds.map((id, index) => [id, index])), [visibleIds])
+  const [heightCache] = useState(() => new RowHeightCache())
+  const contentWidth = Math.max(40, geometry.width - (geometry.viewportWidth <= 640 ? 48 : geometry.viewportWidth <= 960 ? 146 : 196))
   const editingIndex = editingTarget ? visibleIndexes.get(editingTarget.lineId) ?? -1 : -1
   useEffect(() => {
     if (editingTarget && editingIndex < 0) handleEndTextEdit()
   }, [editingTarget, editingIndex, handleEndTextEdit])
-  const getItemKey = useCallback((index: number) => visibleLines[index].id, [visibleLines])
+  const getItemKey = useCallback((index: number) => visibleIds[index], [visibleIds])
   const rangeExtractor = useCallback((range: Parameters<typeof defaultRangeExtractor>[0]) => {
     const indexes = defaultRangeExtractor(range)
     if (editingIndex >= 0 && !indexes.includes(editingIndex)) indexes.push(editingIndex)
     return indexes.sort((a, b) => a - b)
   }, [editingIndex])
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
-    count: visibleLines.length,
+    count: visibleIds.length,
     getScrollElement: () => scrollElementRef.current,
     getItemKey,
     rangeExtractor,
     scrollToFn: (offset, options, instance) => {
       if (!scrollbarLockedRef.current) elementScroll(offset, options, instance)
     },
-    estimateSize: (index) => estimateRowHeight(visibleLines[index], editorFontSize, readingWrapChars,
-      Math.max(40, geometry.width - (geometry.viewportWidth <= 640 ? 48 : geometry.viewportWidth <= 960 ? 146 : 196))),
+    estimateSize: (index) => heightCache.get(lines[order.indexById.get(visibleIds[index])!], editorFontSize, readingWrapChars, contentWidth),
+    measureElement: measureScriptRow,
     overscan: 10,
     scrollMargin: geometry.offset,
     useAnimationFrameWithResizeObserver: true
   })
   const { surfaceHeight, isScrollbarDragging, finishScrollbarDrag } = useScrollbarDrag(scrollElementRef, virtualizer, scrollbarLockedRef)
-  useLayoutEffect(() => { finishScrollbarDrag() }, [visibleLines, geometry.width, editorFontSize, readingWrapChars, finishScrollbarDrag])
+  useLayoutEffect(() => { finishScrollbarDrag() }, [lines, visibleIds, geometry.width, editorFontSize, readingWrapChars, finishScrollbarDrag])
   const virtualRows = virtualizer.getVirtualItems()
   useLayoutEffect(() => {
     const scroll = scrollElementRef.current
@@ -171,7 +175,77 @@ export function Editor(props: EditorProps) {
     window.addEventListener("resize", measure)
     return () => { observer.disconnect(); window.removeEventListener("resize", measure) }
   }, [])
-  useLayoutEffect(() => { virtualizer.measure() }, [geometry.width, editorFontSize, readingWrapChars])
+  const restoringLayout = useRef(false)
+  const restoreFrame = useRef<number | null>(null)
+  const cancelLayoutRestore = useCallback(() => {
+    restoringLayout.current = false
+    if (restoreFrame.current !== null) cancelAnimationFrame(restoreFrame.current)
+    restoreFrame.current = null
+  }, [])
+  const viewportAnchor = useRef<{ id: string; offset: number } | null>(null)
+  const captureViewportAnchor = useCallback(() => {
+    const scroll = scrollElementRef.current
+    if (!scroll || restoringLayout.current) return
+    const top = scroll.getBoundingClientRect().top + scroll.clientTop
+    const rows = Array.from(scroll.querySelectorAll<HTMLElement>("[data-virtual-line-id]"))
+    const first = rows.filter(node => node.getBoundingClientRect().bottom > top && node.getBoundingClientRect().top < top + scroll.clientHeight)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0]
+    viewportAnchor.current = first ? { id: first.dataset.virtualLineId!, offset: first.getBoundingClientRect().top - top } : null
+  }, [])
+  useLayoutEffect(() => {
+    const anchor = viewportAnchor.current
+    virtualizer.measure()
+    if (!anchor) return
+    const index = visibleIndexes.get(anchor.id)
+    if (index === undefined) return
+    // Public measurement/scroll APIs only. Keep the anchor through deferred RO delivery.
+    restoringLayout.current = true
+    virtualizer.getVirtualItems()
+    const start = virtualizer.getOffsetForIndex(index, "start")?.[0]
+    if (start !== undefined) virtualizer.scrollToOffset(start - anchor.offset)
+    let frames = 0
+    const settle = () => {
+      if (!restoringLayout.current) return
+      const scroll = scrollElementRef.current
+      const node = Array.from(paperRef.current?.querySelectorAll<HTMLDivElement>("[data-virtual-line-id]") ?? []).find(row => row.dataset.virtualLineId === anchor.id)
+      if (node && scroll) {
+        const delta = node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientTop - anchor.offset
+        if (Math.abs(delta) > 0.5) virtualizer.scrollToOffset(scroll.scrollTop + delta)
+      }
+      if (++frames < 4) restoreFrame.current = requestAnimationFrame(settle)
+      else { cancelLayoutRestore(); captureViewportAnchor() }
+    }
+    restoreFrame.current = requestAnimationFrame(settle)
+    return cancelLayoutRestore
+  }, [contentWidth, editorFontSize, readingWrapChars])
+  useLayoutEffect(() => { captureViewportAnchor() })
+  useEffect(() => {
+    const scroll = scrollElementRef.current
+    scroll?.addEventListener("scroll", captureViewportAnchor, { passive: true })
+    return () => scroll?.removeEventListener("scroll", captureViewportAnchor)
+  }, [captureViewportAnchor])
+  const pendingMeasurements = useRef(new Set<string>())
+  const measuredDocument = useRef<{ lines: ScriptLine[]; order: DocumentOrder } | null>(null)
+  useLayoutEffect(() => {
+    const previous = measuredDocument.current
+    measuredDocument.current = { lines, order }
+    if (previous && previous.lines !== lines) for (const row of lines) {
+      const oldIndex = previous.order.indexById.get(row.id)
+      const before = oldIndex === undefined ? undefined : previous.lines[oldIndex]
+      if (before !== row && (before?.speaker !== row.speaker || before?.content !== row.content)) pendingMeasurements.current.add(row.id)
+    }
+    const mounted = new Map(Array.from(paperRef.current?.querySelectorAll<HTMLDivElement>("[data-virtual-line-id]") ?? []).map(node => [node.dataset.virtualLineId!, node]))
+    for (const id of pendingMeasurements.current) {
+      const position = order.indexById.get(id)
+      if (position === undefined) { pendingMeasurements.current.delete(id); continue }
+      const index = visibleIndexes.get(id)
+      if (index === undefined) continue // Keep invalidation until a hidden row is revealed.
+      const node = mounted.get(id)
+      if (node) virtualizer.measureElement(node)
+      else virtualizer.resizeItem(index, heightCache.get(lines[position], editorFontSize, readingWrapChars, contentWidth))
+      pendingMeasurements.current.delete(id)
+    }
+  }, [lines, order, visibleIndexes, contentWidth, editorFontSize, readingWrapChars, heightCache, virtualizer])
   const requestEdit = (lineId: string, field: FocusField, offset: number) => {
     if (props.readOnly) return
     pendingCaret.current = offset
@@ -187,7 +261,7 @@ export function Editor(props: EditorProps) {
     input.setSelectionRange(offset, offset)
   }, [editingTarget, virtualRows])
   const reveal = (lineId: string) => {
-    const index = lines.findIndex((line) => line.id === lineId)
+    const index = order.indexById.get(lineId) ?? -1
     setCollapsed((previous) => revealLineIndices(structure.blocks, previous, [index]))
   }
   props.rangeVisibilityGuard.current = () => {
@@ -199,15 +273,15 @@ export function Editor(props: EditorProps) {
   useEffect(() => {
     const valid = new Set(structure.blocks.filter((block) => block.complete).map((block) => block.id))
     setCollapsed((previous) => [...previous].every((id) => valid.has(id)) ? previous : new Set([...previous].filter((id) => valid.has(id))))
-  }, [structure])
+  }, [structure.blocks])
   const lineIdsInRange = useMemo(() => {
     if (!lineRangeSelection) return new Set<string>()
-    const anchor = lines.findIndex((line) => line.id === lineRangeSelection.anchorLineId)
-    const focus = lines.findIndex((line) => line.id === lineRangeSelection.focusLineId)
+    const anchor = order.indexById.get(lineRangeSelection.anchorLineId) ?? -1
+    const focus = order.indexById.get(lineRangeSelection.focusLineId) ?? -1
     if (anchor < 0 || focus < 0) return new Set<string>()
     const [start, end] = anchor < focus ? [anchor, focus] : [focus, anchor]
     return new Set(lines.slice(start, end + 1).map((line) => line.id))
-  }, [lineRangeSelection, lines])
+  }, [lineRangeSelection, order])
   const activeSpeakers = useMemo(() => Object.keys(characters), [characters])
   const speakerOptionsKey = JSON.stringify(activeSpeakers.map((name) => [name, lookupCharacter(characters, name)?.id ?? ""]))
   // Dialogue edits must not invalidate the suggestions passed to every row.
@@ -292,10 +366,10 @@ export function Editor(props: EditorProps) {
       <div className="panel-header"><h2>{"\u811a\u672c\u7f16\u8f91\u533a"}</h2></div>
       <BatchToolbar readOnly={props.readOnly} hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
-      <div className="editor-scroll-area" ref={scrollElementRef} onWheel={() => virtualizer.cancelScroll()} onTouchStart={() => virtualizer.cancelScroll()} onPointerDownCapture={() => virtualizer.cancelScroll()}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
+      <div className="editor-scroll-area" ref={scrollElementRef} onKeyDownCapture={() => { if (restoringLayout.current) { cancelLayoutRestore(); virtualizer.cancelScroll() } }} onWheel={() => { cancelLayoutRestore(); virtualizer.cancelScroll() }} onTouchStart={() => { cancelLayoutRestore(); virtualizer.cancelScroll() }} onPointerDownCapture={() => { cancelLayoutRestore(); virtualizer.cancelScroll() }}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
         <div className={`virtual-script-surface${isScrollbarDragging ? " is-scrollbar-dragging" : ""}`} style={{ height: surfaceHeight }}>
         {virtualRows.map((virtualRow) => {
-          const line = visibleLines[virtualRow.index]
+          const line = lines[order.indexById.get(visibleIds[virtualRow.index])!]
           const block = foldableBlocks.get(line.id)
           const normalizedSpeaker = line.speaker.trim()
           const profile = lookupCharacter(characters, normalizedSpeaker)

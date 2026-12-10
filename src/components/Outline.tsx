@@ -1,13 +1,11 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react"
-import type { ScriptLine } from "../types"
-import { buildOutlineTree, getOutlineTopology, reconcileOutlineCollapsed, type OutlineNode } from "../utils/outline"
+import { getOutlineTopology, reconcileOutlineCollapsed, type OutlineNode } from "../utils/outline"
 import type { ScriptStructure } from "../utils/scriptStructure"
 import { loadEditorUiState } from "../utils/editorUiStorage"
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
-type OutlineProps = { lines: ScriptLine[]; structure: ScriptStructure; activeLineId: string | null; onSelectLine: (lineId: string) => void; isCollapsed: boolean; onToggleCollapsed: () => void }
-function OutlineComponent({ lines, structure, activeLineId, onSelectLine, isCollapsed, onToggleCollapsed }: OutlineProps) {
-  const tree = useMemo(() => buildOutlineTree(lines, structure), [lines, structure])
+type OutlineProps = { tree: OutlineNode[]; structure: ScriptStructure; activeLineId: string | null; onSelectLine: (lineId: string) => void; isCollapsed: boolean; onToggleCollapsed: () => void }
+function OutlineComponent({ tree, structure, activeLineId, onSelectLine, isCollapsed, onToggleCollapsed }: OutlineProps) {
   const topology = useMemo(() => getOutlineTopology(tree), [tree])
   const previousTopology = useRef(topology)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {

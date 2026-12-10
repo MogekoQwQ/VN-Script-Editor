@@ -33,7 +33,7 @@ export function createRepresentativeLongProject(): VNProject {
     [longName, "长名称与普通正文。"], ["", ""], ["#", "备注\n第二段\n"],
     ["Lane", "尾随换行\n"], ["#menu", "前往哪里？"], ["#option", "书店"],
     ["Lane", "第一分支\n继续"], ["#option", "回家"], ["", "第二分支"],
-    ["#endmenu", "汇合备注（E1 待实施）"], ["", "汇合之后。"]
+    ["#endmenu", "汇合备注"], ["", "汇合之后。"]
   ]
   examples.forEach(([speaker, content], index) => {
     project.lines[index] = { id: `stress_${index}`, speaker, content }

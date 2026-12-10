@@ -1,3 +1,4 @@
+import { recordEditorWork } from "./editorWork"
 import type { ScriptLine } from "../types"
 import { getHeadingLevel } from "./lineTypes"
 import type { ScriptStructure } from "./scriptStructure"
@@ -6,6 +7,7 @@ export type OutlineNode = { id: string; title: string; depth: number; level?: nu
 export type OutlineTopology = Map<string, { kind: OutlineNode["kind"]; expandable: boolean }>
 
 export function buildOutlineTree(lines: ScriptLine[], structure: ScriptStructure): OutlineNode[] {
+  recordEditorWork("outlineBuild")
   const roots: OutlineNode[] = []
   const headings: { level: number; node: OutlineNode }[] = []
   const optionOwners = new Map<number, string>()
