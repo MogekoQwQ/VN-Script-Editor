@@ -2,6 +2,7 @@ import { type KeyboardEvent, type Ref } from "react"
 import type { SearchScope } from "../utils/search"
 
 type SearchReplacePanelProps = {
+  readOnly?: boolean
   searchScope: SearchScope
   onSearchScopeChange: (scope: SearchScope) => void
   searchQuery: string
@@ -30,6 +31,7 @@ const TEXT = {
 }
 
 export function SearchReplacePanel({
+  readOnly = false,
   searchScope,
   onSearchScopeChange,
   searchQuery,
@@ -130,10 +132,10 @@ export function SearchReplacePanel({
       </div>
 
       <div className="panel-actions search-actions">
-        <button type="button" onClick={onReplaceCurrent} disabled={!canReplace}>
+        <button type="button" onClick={onReplaceCurrent} disabled={readOnly || !canReplace}>
           {TEXT.replaceCurrent}
         </button>
-        <button type="button" onClick={onReplaceAll} disabled={!canReplace}>
+        <button type="button" onClick={onReplaceAll} disabled={readOnly || !canReplace}>
           {TEXT.replaceAll}
         </button>
       </div>

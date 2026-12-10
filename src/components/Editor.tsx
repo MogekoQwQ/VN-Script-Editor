@@ -19,6 +19,7 @@ export type FocusRequest = { lineId: string; field: FocusField; requestKey: stri
 export type ScrollRequest = { lineId: string; requestKey: string }
 
 type EditorProps = {
+  readOnly?: boolean
   onRangeDragChange: (dragging: boolean) => void
   onSelectChapter: (range: LineRangeSelection) => void
   structure: ScriptStructure
@@ -71,6 +72,7 @@ export function Editor(props: EditorProps) {
     setEditingTarget(null)
     endTextEditRef.current()
   }, [])
+  useEffect(() => { if (props.readOnly) setEditingTarget(null) }, [props.readOnly])
   const pendingCaret = useRef<number | null>(null)
   const [geometry, setGeometry] = useState({ width: 600, offset: 0, viewportWidth: 1280 })
   const completedScrollRequest = useRef<string | null>(null)
@@ -171,6 +173,7 @@ export function Editor(props: EditorProps) {
   }, [])
   useLayoutEffect(() => { virtualizer.measure() }, [geometry.width, editorFontSize, readingWrapChars])
   const requestEdit = (lineId: string, field: FocusField, offset: number) => {
+    if (props.readOnly) return
     pendingCaret.current = offset
     setEditingTarget({ lineId, field })
   }
@@ -291,7 +294,7 @@ export function Editor(props: EditorProps) {
   return (
     <main className={`panel panel-editor ${isRangeDragging ? "is-range-dragging" : ""}`.trim()}>
       <div className="panel-header"><h2>{"\u811a\u672c\u7f16\u8f91\u533a"}</h2></div>
-      <BatchToolbar hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
+      <BatchToolbar readOnly={props.readOnly} hidden={isTextEditing} notice={foldNotice} onSelectChapter={selectedHeading ? selectChapter : undefined} chapterEmpty={selectedHeading?.end === selectedHeading?.start} focusedCount={lineIdsInRange.size} onCopy={onCopyRange} onCut={onCutRange} onPasteBelow={onPasteRange} onDelete={onDeleteRange} />
       <div className="editor-column-labels"><span className="editor-select-label" /><span>{"\u8bf4\u8bdd\u4eba"}</span><span>{"\u5185\u5bb9"}</span></div>
       <div className="editor-scroll-area" ref={scrollElementRef} onWheel={() => virtualizer.cancelScroll()} onTouchStart={() => virtualizer.cancelScroll()} onPointerDownCapture={() => virtualizer.cancelScroll()}><div className="editor-list editor-body" ref={paperRef} style={{ "--reading-wrap-width": `${readingWrapChars}em`, "--editor-font-size": `${editorFontSize}px` } as CSSProperties}>
         <div className={`virtual-script-surface${isScrollbarDragging ? " is-scrollbar-dragging" : ""}`} style={{ height: surfaceHeight }}>
@@ -302,7 +305,7 @@ export function Editor(props: EditorProps) {
           const profile = characters[normalizedSpeaker]
           const speakerColor = isCharacterSpeakerName(normalizedSpeaker) ? resolveCharacterColor(profile?.color ?? DEFAULT_CHARACTER_COLOR) : undefined
           return <div key={line.id} data-index={virtualRow.index} data-virtual-line-id={line.id} ref={virtualizer.measureElement} className={`virtual-script-row${activeLineId === line.id ? " is-active" : ""}${lineIdsInRange.has(line.id) ? " is-range-selected" : ""}`} style={{ transform: `translateY(${virtualRow.start - geometry.offset}px)` }}>
-            <LineEditor line={line} editingField={editingTarget?.lineId === line.id ? editingTarget.field : null} onRequestEdit={requestEdit} speakerColor={speakerColor} speakerOptions={speakerOptions}
+            <LineEditor readOnly={props.readOnly} line={line} editingField={!props.readOnly && editingTarget?.lineId === line.id ? editingTarget.field : null} onRequestEdit={requestEdit} speakerColor={speakerColor} speakerOptions={speakerOptions}
             readingWrapChars={readingWrapChars} editorFontSize={editorFontSize}
             onSpeakerChange={onSpeakerChange} onSpeakerCommit={onSpeakerCommit} onContentChange={onContentChange}
             onBeginTextEdit={onBeginTextEdit} onEndTextEdit={handleEndTextEdit} onTextEditFocus={onTextEditFocus}

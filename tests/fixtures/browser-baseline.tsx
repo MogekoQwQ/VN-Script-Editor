@@ -9,6 +9,9 @@ import { STORAGE_KEY } from "../../src/utils/projectStorage"
 if (location.hostname !== "127.0.0.1" || location.port !== "5197") {
   throw new Error("请在隔离浏览器中使用 127.0.0.1:5197")
 }
+if (new URLSearchParams(location.search).get("locks") === "off") {
+  Object.defineProperty(navigator, "locks", { configurable: true, value: undefined })
+}
 const controls = document.getElementById("baseline-controls")!
 controls.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#fff;border:1px solid #aaa;font:12px monospace;max-height:160px;overflow:auto;padding:6px"
 const output = document.createElement("pre")
@@ -69,7 +72,12 @@ function report() {
     focus: document.activeElement?.getAttribute("aria-label"),
     storage: (() => {
       const raw = nativeGet.call(localStorage, STORAGE_KEY)
-      return { fault, projectWriteAttempts, raw: raw && raw.length > 1000 ? `${raw.length} chars` : raw }
+      let summary = null
+      try {
+        const project = JSON.parse(raw ?? "null")
+        if (project?.lines) summary = { title: project.title, lineCount: project.lines.length, line4: project.lines[4] }
+      } catch { /* A malformed recovery fixture is intentional. */ }
+      return { fault, projectWriteAttempts, raw: raw && raw.length > 1000 ? `${raw.length} chars` : raw, summary }
     })(),
     rows: rows.slice(0, 12).map(row => {
       const r = row.getBoundingClientRect()
@@ -97,6 +105,16 @@ button("清零测量", () => {
 button("模拟保存写入失败", () => { fault = "write"; report() }, true)
 button("解除保存写入故障", () => { fault = ""; report() }, true)
 button("模拟 pagehide 补写", () => { window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })); report() }, true)
+button("模拟 pageshow 恢复", () => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); report() }, true)
+button("模拟 freeze 暂停", () => { document.dispatchEvent(new Event("freeze")); report() }, true)
+button("模拟 resume 恢复", () => { document.dispatchEvent(new Event("resume")); report() }, true)
+button("模拟外部项目写入", () => {
+  const changed = createRepresentativeLongProject()
+  changed.title = "S3 外部保存版本"
+  changed.lines[4].content = "外部写入，不得被旧窗口覆盖。"
+  nativeSet.call(localStorage, STORAGE_KEY, JSON.stringify(changed))
+  report()
+}, true)
 button("保留焦点导出项目", () => {
   Array.from(document.querySelectorAll<HTMLButtonElement>(".save-panel button")).find(el => el.textContent === "导出项目")?.click()
 }, true)
@@ -123,6 +141,33 @@ function chooseFile(raw: string) {
 button("测试合法导入文件", () => chooseFile(JSON.stringify(createRepresentativeLongProject())))
 button("测试无效导入文件", () => chooseFile('{"lines":"bad"}'))
 button("测试未来导入文件", () => chooseFile('{"version":999,"lines":[]}'))
+let finishFile: (() => void) | null = null
+const nativeFileText = File.prototype.text
+File.prototype.text = function() {
+  if (this.name !== "delayed.vns") return nativeFileText.call(this)
+  return new Promise(resolve => { finishFile = () => resolve(JSON.stringify({ ...createRepresentativeLongProject(), title: "不得导入的旧请求" })) })
+}
+button("开始延迟导入", () => {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const data = new DataTransfer()
+  data.items.add(new File([""], "delayed.vns", { type: "application/json" }))
+  input.files = data.files
+  input.dispatchEvent(new Event("change", { bubbles: true }))
+})
+button("完成延迟导入", () => { finishFile?.(); finishFile = null })
+let delayClipboard = false
+let finishClipboard: (() => void) | null = null
+if (navigator.clipboard) {
+  const nativeReadText = navigator.clipboard.readText.bind(navigator.clipboard)
+  navigator.clipboard.readText = () => delayClipboard
+    ? new Promise(resolve => { finishClipboard = () => resolve("不得插入的旧粘贴结果") })
+    : nativeReadText()
+}
+button("开始延迟粘贴", () => {
+  delayClipboard = true
+  Array.from(document.querySelectorAll<HTMLButtonElement>(".batch-toolbar button")).find(el => el.textContent === "粘贴")?.click()
+}, true)
+button("完成延迟粘贴", () => { finishClipboard?.(); finishClipboard = null; delayClipboard = false }, true)
 controls.append(output)
 document.addEventListener("input", event => {
   if (!(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLInputElement)) return

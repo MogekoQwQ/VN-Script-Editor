@@ -101,11 +101,11 @@ assert.equal(forbidden.autosave.status.phase, "blocked")
 // Real S1 guard + serializer integration on a representative 10k project.
 const project = createRepresentativeLongProject()
 const timers = clock()
-let serialized = "", serializations = 0, storedWrites = 0
-const storage = createProjectStorage({ kind: "valid", project }, () => ({
+let serialized = JSON.stringify(project), serializations = 0, storedWrites = 0
+const storage = createProjectStorage({ kind: "valid", project, raw: serialized }, () => ({
   getItem: () => serialized,
   setItem: (_key, text) => { storedWrites++; serialized = text }, removeItem() {}
-}))
+}), { canWrite: () => true, onConflict() { throw Error("unexpected conflict") } })
 const auto = createAutosave({ initial: project, persisted: true, timers, canWrite: () => !storage.blocked,
   write: latest => storage.save(createProjectSaveSnapshot(latest)), onStatus() {} })
 const nativeStringify = JSON.stringify
@@ -129,7 +129,7 @@ try {
 assert.equal(JSON.parse(serialized).lines[4].content, "输入 99")
 const protectedStorage = createProjectStorage({ kind: "invalid", raw: "broken", reason: "json" }, () => ({
   getItem: () => "broken", setItem() { throw Error("must never write") }, removeItem() { throw Error("must never remove") }
-}))
+}), { canWrite: () => true, onConflict() {} })
 let attempts = 0
 const protectedAuto = createAutosave({ initial: project, persisted: false, timers, canWrite: () => !protectedStorage.blocked,
   write: value => { attempts++; return protectedStorage.save(value) }, onStatus() {} })

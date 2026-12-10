@@ -15,6 +15,7 @@ import { loadEditorUiState, type SidebarSectionKey } from "../utils/editorUiStor
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
 type RightPanelProps = {
+  readOnly?: boolean
   statistics: StatsSnapshot
   rangeStats: RangeStats | null
   isRangeDragging: boolean
@@ -102,6 +103,7 @@ function Section({ title, open, onToggle, children }: SectionProps) {
 }
 
 export function RightPanel({
+  readOnly = false,
   statistics,
   rangeStats,
   isRangeDragging,
@@ -173,7 +175,7 @@ export function RightPanel({
       </div>
       <div id="sidebar-content" className="sidebar-contents" hidden={isCollapsed}>
       <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")}>
-        <SavePanel
+        <SavePanel readOnly={readOnly}
           projectTitle={project.title}
           statusText={saveStatusText}
           operationStatusText={operationStatusText}
@@ -193,6 +195,7 @@ export function RightPanel({
         open={openSections.characters}
         onToggle={() => toggleSection("characters")}
       >
+        <fieldset disabled={readOnly} className="readonly-controls" onDragStartCapture={event => { if (readOnly) event.preventDefault() }}>
         <CharacterMapEditor
           showStatistics={showCharacterStatistics}
           onShowStatisticsChange={setShowCharacterStatistics}
@@ -205,6 +208,7 @@ export function RightPanel({
           onBeginEdit={onBeginCharacterEdit}
           onEndEdit={onEndCharacterEdit}
         />
+        </fieldset>
       </Section>
 
       <Section
@@ -221,10 +225,12 @@ export function RightPanel({
           />
         </label>
 
+        <fieldset disabled={readOnly} className="readonly-controls">
         <NumberSettingInput label={LABELS.readingWrap} value={project.settings.readingWrapChars ?? 32}
           min={16} max={60} normalize={clampReadingWrapChars} onValueChange={onReadingWrapCharsChange} />
         <NumberSettingInput label={LABELS.editorFontSize} value={project.settings.editorFontSize ?? 16}
           min={11} max={22} normalize={clampEditorFontSize} onValueChange={onEditorFontSizeChange} />
+        </fieldset>
 
         <StatsPanel stats={statistics.total} rangeStats={rangeStats} isRangeDragging={isRangeDragging} />
       </Section>
@@ -234,7 +240,7 @@ export function RightPanel({
         open={openSections.plainTextInsert}
         onToggle={() => toggleSection("plainTextInsert")}
       >
-        <PlainTextInsertPanel onInsert={onInsertPlainText} />
+        <fieldset disabled={readOnly} className="readonly-controls"><PlainTextInsertPanel onInsert={onInsertPlainText} /></fieldset>
       </Section>
 
       <Section
@@ -242,7 +248,7 @@ export function RightPanel({
         open={openSections.search}
         onToggle={() => toggleSection("search")}
       >
-        <SearchReplacePanel
+        <SearchReplacePanel readOnly={readOnly}
           searchScope={searchScope}
           onSearchScopeChange={onSearchScopeChange}
           searchQuery={searchQuery}
@@ -266,7 +272,7 @@ export function RightPanel({
         open={openSections.export}
         onToggle={() => toggleSection("export")}
       >
-        <ExportPanel project={project} onExportHeadingsChange={onExportHeadingsChange} />
+        <ExportPanel readOnly={readOnly} project={project} onExportHeadingsChange={onExportHeadingsChange} />
       </Section>
 
       <Section

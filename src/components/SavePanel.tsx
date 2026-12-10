@@ -1,6 +1,7 @@
 import { useRef, type ChangeEvent } from "react"
 
 type SavePanelProps = {
+  readOnly?: boolean
   projectTitle: string
   statusText: string
   operationStatusText: string
@@ -24,6 +25,7 @@ const TEXT = {
 }
 
 export function SavePanel({
+  readOnly = false,
   projectTitle,
   statusText,
   operationStatusText,
@@ -52,7 +54,7 @@ export function SavePanel({
     <div className="save-panel">
       <label className="panel-field">
         <span className="panel-field-label">{TEXT.projectName}</span>
-        <input type="text" value={projectTitle} onChange={(event) => onProjectTitleChange(event.target.value)} />
+        <input disabled={readOnly} type="text" value={projectTitle} onChange={(event) => onProjectTitleChange(event.target.value)} />
       </label>
       <div className="stats-list">
         <div className="stats-row">
@@ -63,17 +65,17 @@ export function SavePanel({
 
       {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
       <div className="panel-actions">
-        {canRetrySave && <button type="button" onClick={onRetrySave}>重试本地保存</button>}
+        {!readOnly && canRetrySave && <button type="button" onClick={onRetrySave}>重试本地保存</button>}
         <button type="button" onClick={onExportProjectFile}>
           {TEXT.export}
         </button>
-        <button type="button" onClick={() => fileInputRef.current?.click()}>
+        <button type="button" disabled={readOnly} onClick={() => fileInputRef.current?.click()}>
           {TEXT.import}
         </button>
-        <button type="button" onClick={onCreateBlankProject}>
+        <button type="button" disabled={readOnly} onClick={onCreateBlankProject}>
           {TEXT.blank}
         </button>
-        <button type="button" onClick={onResetToDefaultProject}>
+        <button type="button" disabled={readOnly} onClick={onResetToDefaultProject}>
           {TEXT.reset}
         </button>
       </div>
@@ -81,6 +83,7 @@ export function SavePanel({
       <input
         ref={fileInputRef}
         className="panel-file-input"
+        disabled={readOnly}
         type="file"
         accept=".json,.vns,.vns.json,application/json"
         onChange={handleFileChange}

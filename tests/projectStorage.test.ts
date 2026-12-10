@@ -1,10 +1,12 @@
 import assert from "node:assert/strict"
-import { createProjectStorage, readLocalProject, STORAGE_KEY } from "../src/utils/projectStorage"
+import { createProjectStorage as createGuardedStorage, readLocalProject, STORAGE_KEY } from "../src/utils/projectStorage"
 import { validateProjectLike } from "../src/utils/projectValidation"
 import { migrateProject } from "../src/utils/projectMigration"
 import { createLongProject } from "./fixtures/longProject"
 import { downloadRecoveryBackup } from "../src/utils/recoveryBackup"
 
+const createProjectStorage = (initial: Parameters<typeof createGuardedStorage>[0], storage: Parameters<typeof createGuardedStorage>[1]) =>
+  createGuardedStorage(initial, storage, { canWrite: () => true, onConflict() {} })
 const project = createLongProject(3)
 const normalize = (value: unknown) => validateProjectLike(value) ? migrateProject(value as typeof project) : null
 function mockStorage(raw: string | null) {

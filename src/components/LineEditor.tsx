@@ -9,6 +9,7 @@ import type { SearchMatch } from "../utils/search"
 import { SearchHighlightedText } from "./SearchHighlightedText"
 
 type LineEditorProps = {
+  readOnly?: boolean
   line: ScriptLine
   editingField: FocusField | null
   onRequestEdit: (lineId: string, field: FocusField, offset: number) => void
@@ -90,6 +91,7 @@ function LineEditorComponent(props: LineEditorProps) {
   const commitSpeaker = () => { onSpeakerCommit(line.id); onEndTextEdit() }
   const applySpeakerOption = (displayName: string) => { onBeginTextEdit(); onSpeakerChange(line.id, displayName); setIsAutocompleteOpen(false); setHighlightedIndex(0) }
   const requestEdit = (event: React.MouseEvent<HTMLElement>, field: FocusField, value: string) => {
+    if (props.readOnly) return
     event.stopPropagation()
     const selection = window.getSelection()
     if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return
@@ -155,6 +157,7 @@ function LineEditorComponent(props: LineEditorProps) {
 }
 
 function areLineEditorPropsEqual(previousProps: LineEditorProps, nextProps: LineEditorProps) {
+  if (previousProps.readOnly !== nextProps.readOnly) return false
   if (previousProps.editingField !== nextProps.editingField) return false
   if (previousProps.foldable !== nextProps.foldable || previousProps.collapsed !== nextProps.collapsed || previousProps.foldSummary !== nextProps.foldSummary || previousProps.onToggleFold !== nextProps.onToggleFold) return false
   return previousProps.line === nextProps.line && previousProps.speakerColor === nextProps.speakerColor && previousProps.speakerOptions === nextProps.speakerOptions && previousProps.readingWrapChars === nextProps.readingWrapChars && previousProps.editorFontSize === nextProps.editorFontSize && previousProps.isActive === nextProps.isActive && previousProps.searchMatches === nextProps.searchMatches && previousProps.isDimmed === nextProps.isDimmed && previousProps.isRangeSelected === nextProps.isRangeSelected

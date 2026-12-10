@@ -8,6 +8,7 @@ import { loadEditorUiState } from "../utils/editorUiStorage"
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
 
 type ExportPanelProps = {
+  readOnly?: boolean
   project: VNProject
   onExportHeadingsChange: (enabled: boolean) => void
 }
@@ -41,7 +42,7 @@ function downloadTextFile(content: string, filename: string, mimeType: string) {
   URL.revokeObjectURL(url)
 }
 
-export function ExportPanel({ project, onExportHeadingsChange }: ExportPanelProps) {
+export function ExportPanel({ project, onExportHeadingsChange, readOnly = false }: ExportPanelProps) {
   const [includePdfHeadings, setIncludePdfHeadings] = useState(() => loadEditorUiState().includePdfHeadings)
   const [includePdfNotes, setIncludePdfNotes] = useState(() => loadEditorUiState().includePdfNotes)
   useEditorUiCache({ includePdfHeadings, includePdfNotes })
@@ -105,6 +106,7 @@ export function ExportPanel({ project, onExportHeadingsChange }: ExportPanelProp
           <span className="panel-field-label">{TEXT.headings}</span>
           <input
             type="checkbox"
+            disabled={readOnly}
             checked={project.settings.exportHeadings}
             onChange={(event) => onExportHeadingsChange(event.target.checked)}
           />

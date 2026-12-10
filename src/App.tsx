@@ -3,6 +3,8 @@ import { APP_NAME, APP_VERSION } from "./constants/app"
 import { Editor, type FocusField, type FocusRequest, type ScrollRequest } from "./components/Editor"
 import { Outline } from "./components/Outline"
 import { RecoveryPanel } from "./components/RecoveryPanel"
+import { WriterAccessNotice } from "./components/WriterAccessNotice"
+import { createSingleWriter, bindSingleWriterLifecycle, type WriterState } from "./utils/singleWriter"
 import { AutosaveFailureNotice } from "./components/AutosaveFailureNotice"
 import { createAutosave, autosaveStatusText, bindAutosaveLifecycle, type AutosaveStatus } from "./utils/autosave"
 import { createProjectSaveSnapshot, stampProjectMeta } from "./utils/projectSaveSnapshot"
@@ -196,7 +198,18 @@ function replaceAllOccurrences(value: string, query: string, replacement: string
 
 export default function App() {
   const [initialProjectState] = useState(loadInitialProjectState)
-  const [storage] = useState(() => createProjectStorage(initialProjectState.localResult))
+  const writerCallbacks = useRef({ acquired: () => {}, state: (_state: WriterState) => {}, beforePause: (): boolean => true, checkExternal: () => {} })
+  const [writer] = useState(() => createSingleWriter({
+    onAcquired: () => writerCallbacks.current.acquired(),
+    onState: state => writerCallbacks.current.state(state)
+  }))
+  const [writerState, setWriterState] = useState<WriterState>(writer.state)
+  const [externalChanged, setExternalChanged] = useState(false)
+  const [storage] = useState(() => createProjectStorage(initialProjectState.localResult, undefined, {
+    canWrite: () => writer.canWrite,
+    onConflict: () => { setExternalChanged(true); writer.conflict() }
+  }))
+  const canEdit = () => storage.writable
   const [recovery, setRecovery] = useState(() => {
     const result = initialProjectState.localResult
     return result.kind === "invalid" || result.kind === "unavailable" ? result : null
@@ -222,13 +235,13 @@ export default function App() {
   const [isRangeDragging, setIsRangeDragging] = useState(false)
   const [operationStatusText, setOperationStatusText] = useState("")
   const [saveState, setSaveState] = useState<AutosaveStatus>(() => ({
-    phase: recovery ? "blocked" : initialProjectState.restoredFromLocal ? "saved" : "pending",
+    phase: "blocked",
     hasFailure: false
   }))
   const [autosave] = useState(() => createAutosave({
     initial: initialProjectState.project,
     persisted: initialProjectState.restoredFromLocal,
-    canWrite: () => !storage.blocked,
+    canWrite: () => storage.writable,
     write: (latestProject: VNProject) => storage.save(createProjectSaveSnapshot(latestProject)),
     onStatus: setSaveState
   }))
@@ -351,8 +364,13 @@ export default function App() {
   }, [searchMatches.length, searchQuery])
 
   useEffect(() => bindAutosaveLifecycle(autosave), [autosave])
+  useEffect(() => bindSingleWriterLifecycle(writer, {
+    beforePause: () => writerCallbacks.current.beforePause(),
+    checkExternal: () => writerCallbacks.current.checkExternal()
+  }), [writer])
 
   const setProjectDirect = (nextProject: VNProject) => {
+    if (!canEdit()) return
     projectRef.current = nextProject
     autosave.update(nextProject)
     setProject(nextProject)
@@ -369,12 +387,14 @@ export default function App() {
   }
 
   const beginProjectEdit = () => {
+    if (!canEdit()) return
     if (!pendingEditSnapshotRef.current) {
       pendingEditSnapshotRef.current = createHistorySnapshot()
     }
   }
 
   const finalizePendingEdit = () => {
+    if (!canEdit()) { pendingEditSnapshotRef.current = null; return }
     const beforeEditSnapshot = pendingEditSnapshotRef.current
 
     if (!beforeEditSnapshot) {
@@ -392,6 +412,7 @@ export default function App() {
   }
 
   const commitProject = (nextProject: VNProject, previousSnapshot?: VNProject) => {
+    if (!canEdit()) return
     const beforeChange = previousSnapshot ?? createHistorySnapshot()
 
     if (areProjectsEqual(beforeChange, nextProject)) {
@@ -404,6 +425,7 @@ export default function App() {
   }
 
   const updateProjectLive = (updater: (currentProject: VNProject) => VNProject) => {
+    if (!canEdit()) return
     const nextProject = updater(projectRef.current)
 
     if (nextProject !== projectRef.current) {
@@ -412,6 +434,7 @@ export default function App() {
   }
 
   const commitProjectUpdate = (updater: (currentProject: VNProject) => VNProject) => {
+    if (!canEdit()) return
     finalizePendingEdit()
     const beforeChange = createHistorySnapshot()
     const nextProject = updater(projectRef.current)
@@ -446,28 +469,63 @@ export default function App() {
 
   const [editorSession, setEditorSession] = useState(0)
   const replaceProjectState = (nextProject: VNProject, operationMessage: string) => {
+    if (!writer.canWrite || storage.conflicted) return
     const wasBlocked = storage.blocked
     if (wasBlocked && !storage.replaceAfterConfirmation(createProjectSaveSnapshot(nextProject))) {
       setOperationStatusText("替换失败：无法读取或写入本地存储，原数据保护仍然有效。")
       return
     }
-    autosave.replace(nextProject, wasBlocked)
     setRecovery(null)
+    installProjectState(nextProject, wasBlocked)
+    setOperationStatusText(wasBlocked ? "已替换本地项目" : operationMessage)
+  }
+
+  const installProjectState = (nextProject: VNProject, persisted: boolean) => {
+    autosave.replace(nextProject, persisted)
     saveEditorUiState({ collapsedOutlineIds: [], activeLineId: nextProject.lines[0]?.id ?? null })
-    setEditorSession((session) => session + 1)
+    setEditorSession(session => session + 1)
     pendingEditSnapshotRef.current = null
-    setProjectDirect(nextProject)
+    projectRef.current = nextProject
+    setProject(nextProject)
     setUndoHistory([])
     setRedoHistory([])
     setLineClipboard({ lines: [], plainText: "" })
     const firstLineId = nextProject.lines[0]?.id ?? null
+    activeLineIdRef.current = firstLineId
+    lastFocusedLineIdRef.current = firstLineId
+    lineRangeSelectionRef.current = firstLineId ? { anchorLineId: firstLineId, focusLineId: firstLineId } : null
     setActiveLineId(firstLineId)
     setLastFocusedLineId(firstLineId)
-    setLineRangeSelection(firstLineId ? { anchorLineId: firstLineId, focusLineId: firstLineId } : null)
+    setLineRangeSelection(lineRangeSelectionRef.current)
+    setFocusRequest(null)
+    setScrollRequest(null)
     setIsTextEditing(false)
     setSearchStatusText("")
+  }
 
-    setOperationStatusText(wasBlocked ? "已替换本地项目" : operationMessage)
+  writerCallbacks.current = {
+    acquired: () => {
+      const result = readLocalProject(normalizeProjectData)
+      storage.reset(result)
+      setRecovery(result.kind === "invalid" || result.kind === "unavailable" ? result : null)
+      installProjectState(result.kind === "valid" ? result.project : ensureProjectHasLine(migrateProject(defaultProject)), result.kind === "valid")
+      setExternalChanged(false)
+      setOperationStatusText("")
+    },
+    state: state => {
+      setWriterState(state)
+      if (state === "writer") autosave.start()
+      else {
+        autosave.stop()
+        pendingEditSnapshotRef.current = null
+        setIsTextEditing(false)
+        setFocusRequest(null)
+      }
+    },
+    beforePause: () => storage.blocked || autosave.flush(),
+    checkExternal: () => {
+      if (storage.checkExternal() === "changed") setExternalChanged(true)
+    }
   }
 
   const focusSearchMatch = (match: SearchMatch | null) => {
@@ -641,14 +699,18 @@ export default function App() {
   }
 
   const handleCutRange = () => {
+    if (!canEdit()) return
     if (rangeVisibilityGuard.current?.() === false) return
     handleCopyRange()
     removeCurrentRange()
   }
 
   const pasteAtScriptLevel = async () => {
+    if (!canEdit()) return
+    const permissionToken = writer.epoch
     if (rangeVisibilityGuard.current?.() === false) return
     const systemText = await readExternalPlainText()
+    if (!writer.isCurrent(permissionToken) || !canEdit()) return
     const internalClipboard = lineClipboardRef.current
     const normalizedSystemText = systemText?.replace(/\r\n/g, "\n") ?? null
     const useInternalClipboard =
@@ -685,6 +747,7 @@ export default function App() {
   }
 
   const handleRenameCharacter = (currentName: string, nextName: string) => {
+    if (!canEdit()) return false
     const normalizedName = nextName.trim()
 
     if (
@@ -821,7 +884,7 @@ export default function App() {
     characterIdHints
   }: PlainTextInsertPayload) => {
 
-    if (importedLines.length === 0) {
+    if (!canEdit() || importedLines.length === 0) {
       return false
     }
 
@@ -860,6 +923,8 @@ export default function App() {
   }
 
   const handleImportProjectFile = async (file: File) => {
+    if (!writer.canWrite || storage.conflicted) return
+    const permissionToken = writer.epoch
     const confirmed = window.confirm(storage.blocked ? "导入将替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "导入项目会替换当前内容。确定继续吗？")
 
     if (!confirmed) {
@@ -868,6 +933,7 @@ export default function App() {
 
     try {
       const rawText = await file.text()
+      if (!writer.isCurrent(permissionToken)) return
       let parsedValue: unknown
 
       try {
@@ -891,11 +957,12 @@ export default function App() {
       const stampedImportedProject = stampProjectMeta(importedProject)
       replaceProjectState(stampedImportedProject, "已导入项目")
     } catch {
-      setOperationStatusText("导入失败：文件不是有效的项目文件。")
+      if (writer.isCurrent(permissionToken)) setOperationStatusText("导入失败：文件不是有效的项目文件。")
     }
   }
 
   const handleCreateBlankProject = () => {
+    if (!writer.canWrite || storage.conflicted) return
     const confirmed = window.confirm(
       storage.blocked ? "这会以空白项目替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "这会替换当前编辑内容。请确认已经导出项目文件。确定新建空白项目吗？"
     )
@@ -908,6 +975,7 @@ export default function App() {
   }
 
   const handleResetToDefaultProject = () => {
+    if (!writer.canWrite || storage.conflicted) return
     const confirmed = window.confirm(
       storage.blocked ? "这会以示例项目替换受保护的本地原始数据。请先下载备份。确定替换吗？" : "这会替换当前编辑内容。请确认已经导出项目文件。确定重置为示例项目吗？"
     )
@@ -921,6 +989,7 @@ export default function App() {
   }
 
   const handleClearLocalProject = () => {
+    if (!writer.canWrite || storage.conflicted) return
     const didClear = storage.clear()
 
     if (!didClear) {
@@ -965,6 +1034,7 @@ export default function App() {
   }
 
   const handleReplaceCurrent = () => {
+    if (!canEdit()) return
     if (!currentSearchMatch || searchQuery === "") {
       return
     }
@@ -1016,6 +1086,7 @@ export default function App() {
   }
 
   const handleReplaceAll = () => {
+    if (!canEdit()) return
     if (searchQuery === "" || searchMatches.length === 0) {
       return
     }
@@ -1097,6 +1168,7 @@ export default function App() {
   }
 
   const performUndo = () => {
+    if (!canEdit()) return
     finalizePendingEdit()
     if (undoStackRef.current.length === 0) {
       return
@@ -1115,6 +1187,7 @@ export default function App() {
   }
 
   const performRedo = () => {
+    if (!canEdit()) return
     finalizePendingEdit()
     if (redoStackRef.current.length === 0) {
       return
@@ -1135,7 +1208,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (storage.blocked || event.isComposing || event.defaultPrevented) return
+      if (event.isComposing || event.defaultPrevented) return
       const isShortcutPressed = event.ctrlKey || event.metaKey
       const targetIsEditable = isEditableElement(event.target)
       const shortcutKey = event.key.toLowerCase()
@@ -1155,6 +1228,14 @@ export default function App() {
       if (event.key === "Escape" && targetIsEditable) {
         event.preventDefault()
         ;(event.target as HTMLElement).blur()
+        return
+      }
+
+      if (!canEdit()) {
+        const nativeSelection = window.getSelection()
+        if (!targetIsEditable && isShortcutPressed && shortcutKey === "c" && nativeSelection && !nativeSelection.isCollapsed && nativeSelection.anchorNode?.parentElement?.closest(".editor-body")) return
+        if (!targetIsEditable && (event.key === "Delete" || (isShortcutPressed && ["z", "y", "x", "v"].includes(shortcutKey)))) event.preventDefault()
+        if (!targetIsEditable && isShortcutPressed && shortcutKey === "c") { event.preventDefault(); handleCopyRange() }
         return
       }
 
@@ -1210,18 +1291,31 @@ export default function App() {
     }
   }, [project.lines, searchMatches.length])
 
-  if (recovery) return <RecoveryPanel recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
+  const accessNotice = <WriterAccessNotice state={writerState} externalChanged={externalChanged}
+    onAcquire={() => {
+      if (writer.state === "conflict" && !window.confirm("重新读取会替换当前窗口内容。未保存内容请先导出备份。确定读取最新保存并申请编辑权吗？")) return
+      writer.acquire()
+    }}
+    onReload={() => {
+      if (writer.state === "conflict" && !window.confirm("重新读取会丢弃当前窗口尚未保存的内容。请先导出备份。确定继续吗？")) return
+      window.location.reload()
+    }}
+    onRelease={() => { if (storage.blocked || autosave.flush()) writer.release() }}
+    onExport={handleExportProjectFile} />
+
+  if (recovery) return <>{accessNotice}<RecoveryPanel readOnly={!writer.canWrite} recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
     onBackup={() => {
       if (recovery.kind !== "invalid") return
       const started = downloadRecoveryBackup(recovery.raw)
 
       setOperationStatusText(started ? "已发起原始数据下载，请确认文件已保存。" : "备份下载失败，原始数据仍受保护，请重试。")
     }}
-    onCreate={handleCreateBlankProject} onReset={handleResetToDefaultProject} onImport={handleImportProjectFile} />
+    onCreate={handleCreateBlankProject} onReset={handleResetToDefaultProject} onImport={handleImportProjectFile} /></>
 
   return (
     <div className={`app-shell ${isOutlineCollapsed ? "is-outline-collapsed" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
-      {saveState.hasFailure && <AutosaveFailureNotice onRetry={() => autosave.flush()} onExport={handleExportProjectFile} />}
+      {accessNotice}
+      {writer.canWrite && saveState.hasFailure && <AutosaveFailureNotice onRetry={() => autosave.flush()} onExport={handleExportProjectFile} />}
       <Outline
         structure={scriptStructure}
         isCollapsed={isOutlineCollapsed}
@@ -1233,6 +1327,7 @@ export default function App() {
       />
 
       <Editor
+        readOnly={!canEdit()}
         onRangeDragChange={setIsRangeDragging}
         onSelectChapter={(selection) => {
           setLineRangeSelection(selection)
@@ -1275,6 +1370,8 @@ export default function App() {
       />
 
       <RightPanel
+        key={`tools-${editorSession}`}
+        readOnly={!canEdit()}
         statistics={statistics}
         rangeStats={rangeStats}
         isRangeDragging={isRangeDragging}
@@ -1287,7 +1384,7 @@ export default function App() {
         activeSpeakers={orderedActiveSpeakers}
         characters={project.characters}
         typewriterMode={typewriterMode}
-        saveStatusText={autosaveStatusText(saveState)}
+        saveStatusText={writer.canWrite ? autosaveStatusText(saveState) : "只读，自动保存已暂停"}
         operationStatusText={operationStatusText}
         canRetrySave={saveState.hasFailure}
         onRetrySave={() => autosave.flush()}

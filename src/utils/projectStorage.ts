@@ -6,7 +6,7 @@ type StorageProvider = () => ProjectStorageAccess
 
 export type LocalProjectLoadResult =
   | { kind: "missing" }
-  | { kind: "valid"; project: VNProject }
+  | { kind: "valid"; project: VNProject; raw: string }
   | { kind: "invalid"; raw: string; reason: "json" | "model" | "version" }
   | { kind: "unavailable" }
 
@@ -37,7 +37,7 @@ export function readLocalProject(
   if (!hasSupportedProjectVersion(parsed)) return { kind: "invalid", raw, reason: "version" }
   try {
     const project = normalize(parsed)
-    return project ? { kind: "valid", project } : { kind: "invalid", raw, reason: "model" }
+    return project ? { kind: "valid", project, raw } : { kind: "invalid", raw, reason: "model" }
   } catch {
     return { kind: "invalid", raw, reason: "model" }
   }
@@ -47,12 +47,25 @@ export function readLocalProject(
 // A failed replacement keeps protection; only a successful explicit write opens it.
 export function createProjectStorage(
   initial: LocalProjectLoadResult,
-  storage: StorageProvider = () => localStorage
+  storage: StorageProvider = () => localStorage,
+  authority?: { canWrite: () => boolean; onConflict: () => void }
 ) {
   let blocked = initial.kind === "invalid" || initial.kind === "unavailable"
+  let conflicted = false
+  let expectedRaw = initial.kind === "missing" ? null : initial.kind === "unavailable" ? undefined : initial.raw
+  const permitted = () => !conflicted && (authority?.canWrite() ?? false)
+  const checkExternal = (): "same" | "changed" | "unavailable" => {
+    try {
+      if (storage().getItem(STORAGE_KEY) === expectedRaw) return "same"
+      if (authority?.canWrite()) { conflicted = true; authority.onConflict() }
+      return "changed"
+    } catch { return "unavailable" }
+  }
   const write = (project: VNProject) => {
     try {
-      storage().setItem(STORAGE_KEY, JSON.stringify(project))
+      const raw = JSON.stringify(project)
+      storage().setItem(STORAGE_KEY, raw)
+      expectedRaw = raw
       return true
     } catch {
       return false
@@ -60,14 +73,26 @@ export function createProjectStorage(
   }
   return {
     get blocked() { return blocked },
-    save(project: VNProject): boolean { return !blocked && write(project) },
+    get conflicted() { return conflicted },
+    get writable() { return !blocked && permitted() },
+    checkExternal,
+    reset(result: LocalProjectLoadResult) {
+      blocked = result.kind === "invalid" || result.kind === "unavailable"
+      conflicted = false
+      expectedRaw = result.kind === "missing" ? null : result.kind === "unavailable" ? undefined : result.raw
+    },
+    save(project: VNProject): boolean { return !blocked && permitted() && checkExternal() === "same" && write(project) },
     clear(): boolean {
-      if (blocked) return false
-      try { storage().removeItem(STORAGE_KEY); return true } catch { return false }
+      if (blocked || !permitted() || checkExternal() !== "same") return false
+      try { storage().removeItem(STORAGE_KEY); expectedRaw = null; return true } catch { return false }
     },
     replaceAfterConfirmation(project: VNProject): boolean {
       // A read failure must remain distinguishable from an empty slot, even on retry.
-      try { storage().getItem(STORAGE_KEY) } catch { return false }
+      if (!permitted()) return false
+      try {
+        if (expectedRaw === undefined) expectedRaw = storage().getItem(STORAGE_KEY)
+        else if (checkExternal() !== "same") return false
+      } catch { return false }
       if (!write(project)) return false
       blocked = false
       return true

@@ -1,6 +1,6 @@
 # 当前技术架构
 
-本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2 已更新恢复、写入边界及自动保存，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
+本文回答“当前代码怎样实现”。2026-12-10 更新：原编辑器/历史基准 9bb0841；S1/S2/S3 已更新恢复、写入边界、自动保存及单写入者协调，其余待实施任务见 ROADMAP。需求见 [SPEC](./SPEC.md)，已知差距和候选方案见 [ROADMAP](./ROADMAP.md)，测试入口见 [TESTING](./TESTING.md)。
 
 ## 1. 技术栈与数据
 
@@ -16,7 +16,7 @@
 
 ```text
 LineEditor 输入 → beginProjectEdit → live 更新 project
-    → 角色/结构/搜索/统计派生 → Editor/Outline/RightPanel → 保存 effect
+    → 角色/结构/搜索/统计派生 → Editor/Outline/RightPanel；setProjectDirect 同步排程保存
 字段结束 → finalizePendingEdit
 独立行操作/替换 → commitProjectUpdate → finalize → commitProject
 ```
@@ -47,16 +47,22 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 
 ## 5. 持久化、迁移与输出
 
-- 项目 localStorage 键：`vn-script-editor-current-project`；UI 键：`vn-script-editor-ui-state`。[projectStorage.ts](../src/utils/projectStorage.ts) 的 readLocalProject 返回 missing/valid/invalid（原文及原因）/unavailable，不执行删除；显式 version 仅接受 1 或缺省旧格式。App.loadInitialProjectState 仍复用现有校验/迁移，不扩大为 D1 完整校验。
-- S1：每个 App 创建一个 createProjectStorage，invalid/unavailable 初始关闭写入闸门；save/clear 均检查闸门。恢复失败只渲染 [RecoveryPanel](../src/components/RecoveryPanel.tsx)，不挂载 Editor/RightPanel；全局项目快捷键也被阻断。内存初始化占位不作为可编辑项目或保存源。UI 偏好存储独立于项目槽。
+- 项目 localStorage 键：`vn-script-editor-current-project`；UI 键：`vn-script-editor-ui-state`。[projectStorage.ts](../src/utils/projectStorage.ts) 的 readLocalProject 返回 missing/valid/invalid（原文及原因）/unavailable，valid 结果携带原始 raw 供写入基线核对，不执行删除；显式 version 仅接受 1 或缺省旧格式。App.loadInitialProjectState 仍复用现有校验/迁移，不扩大为 D1 完整校验。
+- S1：每个 App 创建一个 createProjectStorage，invalid/unavailable 初始关闭写入闸门；save/clear 均检查恢复闸门、S3 写入授权及当前存储原文基线。恢复失败只渲染 [RecoveryPanel](../src/components/RecoveryPanel.tsx)，不挂载 Editor/RightPanel；全局项目快捷键也被阻断。内存初始化占位不作为可编辑项目或保存源。UI 偏好存储独立于项目槽。
 - S1：新建/重置/导入的确认文案明确替换受保护原文；在恢复阻断时，候选校验成功后 replaceProjectState 经 replaceAfterConfirmation 重读可访问性并实际写入，成功才开放闸门、清理历史并切项目；失败保持保护。普通无数据/合法恢复及正常项目切换仍沿原流程。
 - [recoveryBackup.ts](../src/utils/recoveryBackup.ts) 将捕获原文作为 text/plain 下载，异常返回 false；界面仅报告“已发起下载”，不承诺磁盘已保存。不可读时无备份按钮，可刷新重试。
 - S2：[autosave.ts](../src/utils/autosave.ts) 的 createAutosave 以引用/修改版本跟踪最新项目及成功持久化版本；每次 update 只更新引用、状态和计时器，700ms 尾随防抖与首个待保存变更起 3000ms 期限并行。仅实际 write 时生成快照并经 S1 storage.save 序列化一次；失败保留 dirty/失败状态，后续编辑、生命周期或手动重试可以再次保存，不在空闲失败时无限重试。参数为当前实现选择，非绝对实时保障。
 - bindAutosaveLifecycle 监听 document.visibilitychange(hidden) 和 window.pagehide，补写最新引用；去重已成功版本。清理只移除监听/取消计时器，不把 StrictMode effect 清理当退出保存。新建/导入/重置经 replace 取消旧期限并建立新版本；S1 明确替换已写成功时直接标记该版本已保存。遗留 clear 使用 suspend，直到下次实际变更才重新保存。
 - [projectSaveSnapshot.ts](../src/utils/projectSaveSnapshot.ts) 为自动保存与项目导出共用同步快照入口：共享不可变 lines、复制外层/meta；按现有名称规则补缺失角色资料，保留已有资料/排序，不修改活动项目、DOM 焦点、原生历史或编辑事务。S1 阻断后明确替换也通过此快照写入。正式 speaker trim、资料清理和完整模型校验仍留 D1/R1，不新增 pending speaker 文件格式。
-- SavePanel 的本地保存状态来自调度器，导入/下载等提示由独立 operationStatusText 维护；下载成功发起不改变已持久化版本。失败保留提示并提供重试；[AutosaveFailureNotice.tsx](../src/components/AutosaveFailureNotice.tsx) 在折叠面板外显示非模态警示，不主动抢焦点。visibility/pagehide 是尽力补写，进程终止、后台节流、存储权限/配额失败仍有限制。S3 多窗口保护尚未实施。
+- SavePanel 的本地保存状态来自调度器，导入/下载等提示由独立 operationStatusText 维护；下载成功发起不改变已持久化版本。失败保留提示并提供重试；[AutosaveFailureNotice.tsx](../src/components/AutosaveFailureNotice.tsx) 在折叠面板外显示非模态警示，不主动抢焦点。visibility/pagehide 是尽力补写，进程终止、后台节流、存储权限/配额失败仍有限制。S3 协调见下文。
+- S3：[singleWriter.ts](../src/utils/singleWriter.ts) 以 `vn-script-editor-current-project:writer` 为锁名，使用同源 [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) 的 exclusive/ifAvailable；持锁回调等待释放 Promise。无排队接管、steal、心跳或超时抢占。启动先只读，缺少能力/申请失败保持只读可导出。
+- App 在持锁回调内重新 readLocalProject，storage.reset 更新原文基线，再 installProjectState 安装最新项目、清理历史/焦点/剪贴板并以会话 key 重挂载 Editor/Outline/RightPanel；完成后才发布 writer 状态、恢复 S2。初始化载入只作只读预览，不作为之后取得权限的保存源。非持有者不实时同步正文，只提示本地已更新，可主动重读/申请。
+- createProjectStorage 默认无权限，不再隐式允许写入。save/clear/明确替换均要求有效租约；每次实际写入前读取存储与 expectedRaw 精确比较，成功才推进基线。storage 事件只处理项目键/clear（忽略 UI/sessionStorage），focus/visible 时也核对；读取当前值以忽略过期事件载荷。发现变化撤销写权、取消保存定时器，保留当前内存用于导出，不自动用外部数据覆盖活动文本。
+- WriterAccessNotice 提供状态、主动“保存并释放编辑权”和“重新读取并申请编辑权”。释放前补写失败则继续持锁以便重试/备份；真实 pagehide/freeze 必须释放，失败时保留 conflict 只读状态，pageshow/resume 不自动丢弃未保存副本。正常恢复重新申请并重读；仅 hidden 不释放。失效请求按权限 epoch 丢弃；StrictMode 重启先等待本实例过期请求释放，防止误持锁/自竞争。
+- UI 禁用正文编辑及项目资料/替换/行写操作；App 公共更新/历史入口同时检查实时权限，存储闸门是最终边界。字段文本原生复制、整行复制、查找导航、折叠、界面偏好及项目/Ren'Py/阅读稿导出保持可用。异步 file.text/剪贴板结果只在发起时的权限 epoch 仍有效时提交；同一租约内普通切项目、焦点和目标语义仍属 A1。
+- 限制：Web Locks 只协调遵守协议的同源存储分区实例。legacy/外部脚本不受锁约束，localStorage 比较与写入也不是原子 CAS；事件和写前核对用于发现/阻断已检测冲突，不能保证任意不遵守协议代码在检查后绝不插写。PWA 安装/真实 BFCache/系统冻结专项仍见 TESTING。
 - [projectValidation.ts](../src/utils/projectValidation.ts) 校验宽松；[projectMigration.ts](../src/utils/projectMigration.ts) 补默认、规范旧角色值、限数字，但不去重 ID；S1 恢复/导入边界会拒绝显式非 1 版本，但迁移器自身不负责版本判断；空角色导出 ID 补非空默认。角色字典存在继承属性边界。
-- [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目替换 key 重建 Editor/Outline，但未统一清理全部工具草稿/异步请求。
+- [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目会话 key 重建 Editor/Outline/RightPanel，清理原工具会话；收起草稿仍会卸载丢失。S3 权限变更会使旧异步结果失效，完整项目/目标生命周期见 A1。
 - [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，当前跳过 `#endmenu`。解析器尚未还原 `\n`，不是完整 Ren'Py 工程解析器。
 - `handleClearLocalProject` 和 props 链没有 UI 入口；初始化失败不再调用删除；遗留 callback 仅调用受闸门保护的 storage.clear，独立清理见 C1。
 - [vite.config.ts](../vite.config.ts) 统一 Pages base/PWA 路径；[deploy-pages.yml](../.github/workflows/deploy-pages.yml) 对 main push 构建部署。根目录生成的 vite.config.js/d.ts、tsbuildinfo、dist 已忽略，不是另一套业务源代码。

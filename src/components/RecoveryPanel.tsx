@@ -2,6 +2,7 @@ import { useRef } from "react"
 import type { LocalProjectLoadResult } from "../utils/projectStorage"
 
 type Props = {
+  readOnly?: boolean
   recovery: Extract<LocalProjectLoadResult, { kind: "invalid" | "unavailable" }>
   statusText: string
   onBackup: () => void
@@ -10,7 +11,7 @@ type Props = {
   onImport: (file: File) => Promise<void>
 }
 
-export function RecoveryPanel({ recovery, statusText, onBackup, onCreate, onReset, onImport }: Props) {
+export function RecoveryPanel({ recovery, statusText, onBackup, onCreate, onReset, onImport, readOnly = false }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   return <main className="recovery-shell">
     <section className="panel recovery-panel" aria-labelledby="recovery-title">
@@ -23,12 +24,12 @@ export function RecoveryPanel({ recovery, statusText, onBackup, onCreate, onRese
         {recovery.kind === "invalid" && <button type="button" onClick={onBackup}>下载原始数据备份</button>}
         <button type="button" onClick={() => window.location.reload()}>重新尝试恢复</button>
       </div>
-      <div className="panel-actions">
+      <fieldset disabled={readOnly} className="readonly-controls panel-actions">
         <button type="button" onClick={onCreate}>新建项目并替换</button>
         <button type="button" onClick={() => fileInput.current?.click()}>导入项目并替换</button>
         <button type="button" onClick={onReset}>使用示例项目替换</button>
-      </div>
-      <input ref={fileInput} className="panel-file-input" type="file" accept=".json,.vns,.vns.json,application/json"
+      </fieldset>
+      <input disabled={readOnly} ref={fileInput} className="panel-file-input" type="file" accept=".json,.vns,.vns.json,application/json"
         onChange={async event => {
           const input = event.currentTarget
           const file = input.files?.[0]

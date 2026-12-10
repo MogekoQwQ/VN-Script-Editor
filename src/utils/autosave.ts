@@ -75,7 +75,11 @@ export function createAutosave<T>(options: {
     get revision() { return revision },
     get persistedRevision() { return persistedRevision },
     get pending() { return dirty() },
-    start() { active = true; schedule() },
+    start() {
+      active = true
+      publish(!options.canWrite() ? "blocked" : suspended ? "idle" : dirty() ? status.hasFailure ? "error" : "pending" : "saved")
+      schedule()
+    },
     stop() { active = false; cancelTimers() },
     update(value: T) {
       if (value === latest) return
