@@ -108,32 +108,16 @@ node node_modules/typescript/bin/tsc --noEmit --incremental false -p tsconfig.ap
 node node_modules/typescript/bin/tsc --noEmit --incremental false --composite false -p tsconfig.node.json
 ```
 
-当前没有 npm test、lint script 或自动化浏览器测试配置；应用 tsconfig 不覆盖 tests。CI 当前只安装和构建，不执行这些断言。不要报告不存在的标准测试命令已通过。
+逻辑测试统一入口：
 
-`tests/*.test.ts(x)` 是顶层 Node assert 脚本，部分使用 React 静态渲染、源码文本断言或模拟浏览器 API。前两轮使用已有 esbuild 在内存打包，再逐个独立 Node 进程执行。可在仓库根目录用下列 PowerShell 方法重现，无需加依赖或生成测试文件：
-
-```powershell
-@'
-import { build } from "esbuild";
-import { readdirSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-let failed = 0;
-for (const file of readdirSync("tests").filter(f => /\.test\.tsx?$/.test(f))) {
-  const result = await build({
-    entryPoints: ["tests/" + file], bundle: true, platform: "node",
-    format: "cjs", write: false, jsx: "automatic", logLevel: "silent"
-  });
-  const run = spawnSync(process.execPath, [], {
-    input: result.outputFiles[0].text, encoding: "utf8"
-  });
-  console.log(file, run.status, run.stdout);
-  if (run.status !== 0) { failed++; console.error(run.stderr); }
-}
-process.exitCode = failed ? 1 : 0;
-'@ | node --input-type=module
+```bash
+npm run test
+npm run test -- search
+npm run test -- history characters
+npm run test -- tests/search.test.tsx tests/historyFocus.test.ts
 ```
 
-这是转译执行，不是 tests 的独立类型检查，也不是浏览器组件交互测试。未来如建立正式入口，替换此说明并更新 CI 状态。
+无参数执行所有顶层 tests/*.test.ts(x)，参数按文件名子串（不区分大小写）取并集并去重；每个参数必须匹配，否则整体非零退出。characters 集合当前映射 speakerMarkers、menuInteraction。先打印文件范围，每个文件独立 Node 进程，任一编译/断言/进程失败或超时均失败退出；esbuild 内存编译，不生成文件。该入口是逻辑/静态渲染及模拟 API 测试，不是浏览器交互或测试类型检查。当前没有 lint/浏览器框架，CI 仍只构建。
 
 <a id="baseline"></a>
 
@@ -154,3 +138,7 @@ process.exitCode = failed ? 1 : 0;
 首轮 Node v24.14.0 / Windows x64 / i7-11800H 的 10000 行逻辑样本：统计初建 20.4ms，100 次编辑+统计合计 24.0ms，10000 次范围查询 9.8ms；代表性非 DOM 更新链中位约 6.37ms、P95 9.04ms；完整克隆单次约 6.41ms；全未测行虚拟器更换 key 回调后 10000 次估算约 16.64ms。不同实验不能相加冒充输入延迟，没有固定毫秒验收线。
 
 第二轮引用实验：21 份万行快照、20 次单行修改只产生 10020 个行对象，但仍有 210000 个数组槽位。稳定 key 回调而不通知同数量重排，会保留旧位置；这是缓存正确性风险，不是稳定回调本身不可用。
+
+## 7. 本轮开发验证（2026-12-10）
+
+T1：新增 scripts/run-tests.mjs 与 npm test，业务基准 e1b15a1。完整 19 个旧测试一次全部通过；history 2、search + historyFocus 3、characters 2 个通过；不存在选择器以及有效+无效混合选择均退出 1；临时故意失败脚本报告 0 通过/1 失败并退出 1，随后移除。未改旧断言、未生成测试产物。该结果不代替 V1 浏览器基线。
