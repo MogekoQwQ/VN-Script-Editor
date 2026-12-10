@@ -59,7 +59,7 @@
 | 字段编辑 | 点击、补全、长正文/多行、Tab/Shift+Tab、Enter/Shift+Enter、Esc；光标位置和会话结束不重复提交 |
 | 行操作 | gutter 单行/正反范围/Shift 扩选；复制、剪切、内部/外部粘贴、Delete、删空；核对顺序、新 ID 与断口焦点 |
 | 两层历史 | 字段原生历史用尽不穿透；退出后项目 undo/redo；无变化/原生撤回不入栈；新语义编辑清 redo、非历史设置保留 redo；[历史场景](./SPEC.md#history) |
-| 角色映射 | 新 speaker、主动改名/重名拒绝、ID/颜色/排序/统计；删光/归并/undo/redo 同步，记录 R1/R2/H1 未完成差距 |
+| 角色映射 | 新 speaker、主动改名/重名拒绝、ID/颜色/排序/统计；删光/归并/undo/redo 同步，核对 R1/R2/H1 契约及当前实现 |
 | 结构与目录 | 四级标题范围、完整/错误 Menu、空剧情 pass；目录定位、父子折叠、隐藏目标、章节全选，折叠不改正文/输出 |
 | 搜索替换 | 字段范围、前后定位、单次/全部及撤销；Unicode、字面元字符、替换含 $；完整/大小写四组合按 Q1 状态验证 |
 | 纯文本插入 | 中文冒号、Ren'Py 子集、井号模式、空行/空白、候选取消原文回退；位置、事务、面板草稿 |
@@ -379,3 +379,5 @@ U1 基准 5d38f32 + U1 工作树（另有临时文件规则提交 f7d84cf）：p
 Q1 基准 a9633b3 + Q1 工作树：search/searchHighlights/editorUi/characterSync/historyScope 五文件及应用 noEmit 通过，覆盖四组合、原文 UTF-16 偏移、emoji/组合字符、字面元字符/$、完整字段尾随换行、偏好校验及角色归并 undo/redo。相同隔离 Chromium 环境：说话人完整且敏感查询“兰”计数2，全部替换后目标兰恩资料 lane 保留；正文 undo 恢复兰的空默认 ID。Lane 查询敏感为1、不敏感为2；正文“İ ABC 😀abc”查询 abc 为2，单次替换为字面 $& 后得到“İ $& 😀abc”，导航与剩余高亮正确，面板局部视觉已检查。非敏感 Unicode 使用简单大小写折叠（İ 不等于 i、Σ/ς/σ 等价），不承诺语言区域化/组合规范化。系统 IME 仍未人工验收，未运行无关完整回归或生产构建。
 
 X1 基准 ce66394 + X1 工作树：`npm run test -- renpyRoundTrip plainText characterExportId` 四文件及应用 noEmit 通过。新增 4 类说话人×7 类正文的导出/解析/再次导出断言，覆盖长引号名称、引号内空白、Unicode、实际/字面换行、连续斜杠、未知转义及无效语句回退。只改变纯解析逻辑，复用 U1 的面板插入界面验证，未重复浏览器/PWA/打印等无关专项；没有把纯逻辑往返描述为实际 Ren’Py 引擎执行。
+
+C1 基准 64eb5ec + C1 工作树：`npm run test -- autosave projectStorage savePanel recoveryPanel readOnly singleWriter asyncProjectScope` 七文件及应用 noEmit 通过；删除旧清除接口的测试调用，改为确认接口不存在，保留保存/明确替换拒绝、原文零删除和角色/权限等其他断言。autosave 仍验证正常替换清旧期限、成功版本去重及新编辑保存。相同隔离 Chromium 新建为空白、重置为示例、D1 文件输入导入候选均成功；损坏 JSON 后模拟 pagehide，原 raw 不变、projectWriteAttempts=0，恢复闸门继续生效。未改变 UI/布局，不重复全面视觉/性能或生产构建。

@@ -14,7 +14,7 @@ for (const label of ["剪切", "粘贴", "删除"]) assert.ok(batch.includes(`di
 assert.ok(!batch.includes('disabled="">复制</button>'))
 const save = renderToStaticMarkup(<SavePanel readOnly projectTitle="readonly" statusText="只读" operationStatusText=""
   canRetrySave onRetrySave={noop} onProjectTitleChange={noop} onExportProjectFile={noop} onImportProjectFile={noop}
-  onCreateBlankProject={noop} onResetToDefaultProject={noop} onClearLocalProject={noop} />)
+  onCreateBlankProject={noop} onResetToDefaultProject={noop} />)
 assert.ok(save.includes('disabled="" type="text"'))
 for (const label of ["新建项目", "导入项目", "重置为示例项目"]) assert.ok(save.includes(`disabled="">${label}</button>`))
 assert.ok(!save.includes('disabled="">导出项目</button>'))

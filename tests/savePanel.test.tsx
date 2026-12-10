@@ -8,7 +8,7 @@ const html = renderToStaticMarkup(<SavePanel projectTitle="隔离测试"
   statusText={autosaveStatusText({ phase: "error", hasFailure: true })}
   operationStatusText="已发起项目文件下载，请确认文件已保存。" canRetrySave={true}
   onRetrySave={() => {}} onProjectTitleChange={() => {}} onExportProjectFile={() => {}}
-  onImportProjectFile={() => {}} onCreateBlankProject={() => {}} onResetToDefaultProject={() => {}} onClearLocalProject={() => {}} />)
+  onImportProjectFile={() => {}} onCreateBlankProject={() => {}} onResetToDefaultProject={() => {}} />)
 assert.ok(html.includes("本地保存失败，请重试或导出项目备份"))
 assert.ok(html.includes("已发起项目文件下载"))
 assert.ok(html.includes("重试本地保存"))

@@ -59,7 +59,6 @@ type RightPanelProps = {
   onInsertPlainText: (payload: PlainTextInsertPayload) => boolean
   onCreateBlankProject: () => void
   onResetToDefaultProject: () => void
-  onClearLocalProject: () => void
   onSearchQueryChange: (value: string) => void
   onReplaceValueChange: (value: string) => void
   onPreviousMatch: () => void
@@ -145,7 +144,6 @@ export function RightPanel({
   onInsertPlainText,
   onCreateBlankProject,
   onResetToDefaultProject,
-  onClearLocalProject,
   onSearchQueryChange,
   onReplaceValueChange,
   onPreviousMatch,
@@ -191,7 +189,6 @@ export function RightPanel({
           onImportProjectFile={onImportProjectFile}
           onCreateBlankProject={onCreateBlankProject}
           onResetToDefaultProject={onResetToDefaultProject}
-          onClearLocalProject={onClearLocalProject}
         />
       </Section>
 

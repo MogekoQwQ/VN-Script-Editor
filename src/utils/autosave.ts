@@ -2,7 +2,7 @@ export const AUTOSAVE_DELAY_MS = 700
 export const AUTOSAVE_MAX_WAIT_MS = 3000
 
 export type AutosaveStatus = {
-  phase: "idle" | "pending" | "saving" | "saved" | "error" | "blocked"
+  phase: "pending" | "saving" | "saved" | "error" | "blocked"
   hasFailure: boolean
 }
 type TimerApi = {
@@ -28,14 +28,13 @@ export function createAutosave<T>(options: {
   let revision = 0
   let persistedRevision: number | null = options.persisted ? 0 : null
   let active = false
-  let suspended = false
   let trailing: number | null = null
   let deadline: number | null = null
   let status: AutosaveStatus = {
     phase: !options.canWrite() ? "blocked" : options.persisted ? "saved" : "pending",
     hasFailure: false
   }
-  const dirty = () => persistedRevision !== revision && !suspended
+  const dirty = () => persistedRevision !== revision
   function publish(phase: AutosaveStatus["phase"], hasFailure = status.hasFailure) {
     if (status.phase === phase && status.hasFailure === hasFailure) return
     status = { phase, hasFailure }
@@ -77,7 +76,7 @@ export function createAutosave<T>(options: {
     get pending() { return dirty() },
     start() {
       active = true
-      publish(!options.canWrite() ? "blocked" : suspended ? "idle" : dirty() ? status.hasFailure ? "error" : "pending" : "saved")
+      publish(!options.canWrite() ? "blocked" : dirty() ? status.hasFailure ? "error" : "pending" : "saved")
       schedule()
     },
     stop() { active = false; cancelTimers() },
@@ -85,7 +84,6 @@ export function createAutosave<T>(options: {
       if (value === latest) return
       latest = value
       revision++
-      suspended = false
       publish(options.canWrite() ? "pending" : "blocked")
       schedule()
     },
@@ -94,11 +92,9 @@ export function createAutosave<T>(options: {
       latest = value
       revision++
       persistedRevision = persisted ? revision : null
-      suspended = false
       publish(!options.canWrite() ? "blocked" : persisted ? "saved" : "pending", false)
       schedule()
     },
-    suspend() { cancelTimers(); suspended = true; persistedRevision = null; publish("idle", false) },
     flush
   }
 }
@@ -110,7 +106,6 @@ export function autosaveStatusText(status: AutosaveStatus): string {
     case "saved": return "已保存到本地"
     case "error": return "本地保存失败，请重试或导出项目备份"
     case "blocked": return "本地写入已暂停"
-    case "idle": return "未保存"
   }
 }
 

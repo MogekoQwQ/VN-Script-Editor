@@ -927,20 +927,6 @@ export default function App() {
     replaceProjectState(resetProject, "已重置为示例项目")
   }
 
-  const handleClearLocalProject = () => {
-    if (!writer.canWrite || storage.conflicted) return
-    const didClear = storage.clear()
-
-    if (!didClear) {
-      setOperationStatusText("清除失败")
-      return
-    }
-
-    autosave.suspend()
-
-    setOperationStatusText("本地自动保存已清除")
-  }
-
   const handleSearchQueryChange = (value: string) => {
     setSearchQuery(value)
     setSearchStatusText("")
@@ -1355,7 +1341,6 @@ export default function App() {
         onInsertPlainText={handleInsertPlainText}
         onCreateBlankProject={handleCreateBlankProject}
         onResetToDefaultProject={handleResetToDefaultProject}
-        onClearLocalProject={handleClearLocalProject}
         onProjectTitleChange={handleProjectTitleChange}
         onSearchQueryChange={handleSearchQueryChange}
         onReplaceValueChange={setReplaceValue}

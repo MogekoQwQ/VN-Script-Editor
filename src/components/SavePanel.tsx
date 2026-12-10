@@ -12,7 +12,6 @@ type SavePanelProps = {
   onImportProjectFile: (file: File) => void | Promise<void>
   onCreateBlankProject: () => void
   onResetToDefaultProject: () => void
-  onClearLocalProject: () => void
 }
 
 const TEXT = {

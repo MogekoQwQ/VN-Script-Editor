@@ -3,7 +3,7 @@ import { hasSupportedProjectVersion, getProjectValidationError, isObjectLike } f
 export { hasSupportedProjectVersion } from "./projectValidation"
 
 export const STORAGE_KEY = "vn-script-editor-current-project"
-type ProjectStorageAccess = Pick<Storage, "getItem" | "setItem" | "removeItem">
+type ProjectStorageAccess = Pick<Storage, "getItem" | "setItem">
 type StorageProvider = () => ProjectStorageAccess
 
 export type LocalProjectLoadResult =
@@ -42,7 +42,7 @@ export function readLocalProject(
   }
 }
 
-// One per mounted App. All writes/deletes to the project slot pass this boundary.
+// One per mounted App. All writes to the project slot pass this boundary.
 // A failed replacement keeps protection; only a successful explicit write opens it.
 export function createProjectStorage(
   initial: LocalProjectLoadResult,
@@ -81,10 +81,6 @@ export function createProjectStorage(
       expectedRaw = result.kind === "missing" ? null : result.kind === "unavailable" ? undefined : result.raw
     },
     save(project: VNProject): boolean { return !blocked && permitted() && checkExternal() === "same" && write(project) },
-    clear(): boolean {
-      if (blocked || !permitted() || checkExternal() !== "same") return false
-      try { storage().removeItem(STORAGE_KEY); expectedRaw = null; return true } catch { return false }
-    },
     replaceAfterConfirmation(project: VNProject): boolean {
       // A read failure must remain distinguishable from an empty slot, even on retry.
       if (!permitted()) return false

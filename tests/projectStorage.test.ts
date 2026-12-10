@@ -41,10 +41,10 @@ for (const raw of ["", "{损坏 JSON\n", "null", "[]", '{"lines":"bad"}', '{"lin
   assert.equal(result.kind, "invalid", raw)
   if (result.kind === "invalid") assert.equal(result.raw, raw)
   const session = createProjectStorage(result, mock.provider)
-  // Repeated autosave/clear attempts, including a stale callback, cannot bypass protection.
+  // Repeated autosave attempts, including a stale callback, cannot bypass protection.
   const scheduledSave = () => session.save(project)
   for (let i = 0; i < 4; i++) assert.equal(scheduledSave(), false)
-  assert.equal(session.clear(), false)
+  assert.equal("clear" in session, false, "No unused slot-deletion API is exposed")
   assert.equal(mock.value, raw)
   assert.equal(mock.writes, 0)
   assert.equal(mock.removes, 0)
