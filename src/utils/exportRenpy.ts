@@ -1,19 +1,11 @@
-import { getCharacterProfile } from "./characters"
-import type { CharacterProfile, VNProject } from "../types"
+import { getCharacterProfile, resolveCharacterExportId } from "./characters"
+import type { VNProject } from "../types"
 import { parseScriptStructure } from "./scriptStructure"
 import { isHeadingSpeaker, isNarrationSpeaker, isNoteSpeaker, normalizeSpeaker } from "./lineTypes"
 
 export type RenpyExportOptions = {
   exportHeadings: boolean
   includeBlankLinesAroundHeadings: boolean
-}
-
-function resolveCharacterId(value: string | CharacterProfile | undefined, fallback: string) {
-  if (typeof value === "string") {
-    return value || fallback
-  }
-
-  return value?.id || fallback
 }
 
 export function escapeRenpyText(text: string) {
@@ -62,7 +54,7 @@ function exportFlat(project: VNProject, options: RenpyExportOptions) {
       return
     }
 
-    const characterId = resolveCharacterId(getCharacterProfile(project, speaker), speaker)
+    const characterId = resolveCharacterExportId(getCharacterProfile(project, speaker), speaker)
     output.push(`${characterId} "${escapeRenpyText(rawContent)}"`)
   })
 

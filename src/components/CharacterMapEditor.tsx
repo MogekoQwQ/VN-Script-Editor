@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react"
 import type { CharacterMap, CharacterProfile } from "../types"
-import { createDefaultCharacterProfile, lookupCharacter } from "../utils/characters"
+import { createDefaultCharacterProfile, lookupCharacter, quoteRenpySpeakerName } from "../utils/characters"
 import { ColorPopover } from "./ColorPopover"
 import type { CharacterStats } from "../utils/stats"
 
@@ -135,10 +135,14 @@ function CharacterRow({
       <input
         type="text"
         value={profile.id}
+        placeholder={quoteRenpySpeakerName(displayName)}
         aria-label={`${displayName} ${LABELS.exportId}`}
         onFocus={onBeginEdit}
         onChange={(event) => onUpdateCharacter(displayName, { id: event.target.value }, "live")}
-        onBlur={onEndEdit}
+        onBlur={() => {
+          if (profile.id && !profile.id.trim()) onUpdateCharacter(displayName, { id: "" }, "live")
+          onEndEdit()
+        }}
       />
 
       <ColorPopover

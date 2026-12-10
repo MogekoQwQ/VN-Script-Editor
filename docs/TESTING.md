@@ -345,3 +345,10 @@ V1 补充观测（同日，56e208f + S1 工作树，编辑器未改）：隐藏�
 | 单独 Lane → LaneTemp 输入、等待自动保存，再原生 Ctrl+Z | 快照含 LaneTemp 并移除 Lane；内存仍显示 Lane/upper。原生撤销按浏览器分组回到 LaneTem，焦点和 upper 仍在，保存没有结束原生历史 |
 
 未完成范围：H1 的非角色设置/redo/折叠焦点联合验收、R2 空值 placeholder/默认 ID 解析、Q1 完整匹配与区分大小写；真实系统中文 IME 未验，Enter composition 防护只有代码/类型层依据。未进行 PWA/BFCache、实际打印、深度性能或全应用视觉专项，不把 30 个逻辑测试当这些验收通过。
+
+
+<a id="stage3-current"></a>
+
+### 阶段 3 后续验证（2026-12-10）
+
+R2 基准 ee438bc + R2 工作树；Windows x64、内置 Chromium 158、1280×720/DPR1，127.0.0.1:5197 隔离数据。`npm run test -- characterExportId characterSync projectMigration projectSaveSnapshot plainText menu` 八文件通过；应用 noEmit 类型通过。新增默认 ID/字符串转义/旧非空值/改名及静态占位断言；R1 默认创建的测试预期按已确认 R2 规则改为空，不删除原生命周期断言。实际浏览器清空兰/lan 后 value 为空、placeholder 为“兰”的引号串；主动改名后 value 仍为空、placeholder 跟随新名。未重跑无关专项或生产构建。

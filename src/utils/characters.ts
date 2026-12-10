@@ -19,18 +19,23 @@ export function filterSpeakerSuggestions(options: SpeakerSuggestion[], query: st
 
 export function quoteRenpySpeakerName(name: string): string {
   const normalizedName = normalizeSpeaker(name)
-  return `"${normalizedName.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
+  return `"${normalizedName.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|\r|\n/g, "\\n")}"`
+}
+
+// All consumers resolve defaults here, independently of UI placeholders.
+export function resolveCharacterExportId(profile: CharacterProfile | string | undefined, name: string): string {
+  const custom = typeof profile === "string" ? profile : profile?.id
+  return custom?.trim() ? custom : quoteRenpySpeakerName(name)
 }
 
 export function createDefaultCharacterProfile(
   displayName: string,
   preferredId?: string
 ): CharacterProfile {
-  const normalizedName = normalizeSpeaker(displayName)
   const normalizedPreferredId = typeof preferredId === "string" ? preferredId.trim() : ""
 
   return {
-    id: normalizedPreferredId || quoteRenpySpeakerName(normalizedName),
+    id: normalizedPreferredId,
     color: DEFAULT_CHARACTER_COLOR
   }
 }
@@ -158,7 +163,7 @@ export function buildCharacterSuggestions(names: string[], characters: Character
   const normalizedQuery = normalizeSpeaker(query).toLowerCase()
   return names
     .map((displayName) => {
-      const exportId = lookupCharacter(characters, displayName)?.id ?? ""
+      const exportId = resolveCharacterExportId(lookupCharacter(characters, displayName), displayName)
       const strippedExportId = stripOuterQuotes(exportId)
 
       return {

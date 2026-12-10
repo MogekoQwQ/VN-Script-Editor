@@ -7,7 +7,7 @@
 - React 18、TypeScript strict、Vite 5、TanStack React Virtual 3.14.x、vite-plugin-pwa；依赖以 [package.json](../package.json) 和锁文件为准。无后端、无额外全局状态库或编辑器内核。
 - [src/main.tsx](../src/main.tsx) 使用 StrictMode 挂载 App；[src/types.ts](../src/types.ts) 定义 `VNProject`、`ScriptLine`、`CharacterProfile`。
 - 当前文件 `version` 为 1，与应用 `0.1.0` 不同；JSON `.vns` 保存 title、characters、lines、settings、meta，兼容旧 `.json/.vns.json` 文件选择。
-- `CharacterProfile.id` 当前是已解析的字符串值，不是新规则的“可选自定义值”；color 同存角色对象，排序在 `settings.characterOrder`。`settings.indent` 存在但当前输出不使用它。
+- `CharacterProfile.id` 是可选自定义值（空串/全空白表示名称默认值）；color 同存角色对象，排序在 `settings.characterOrder`。`settings.indent` 存在但当前输出不使用它。
 - 当前项目名、字号、阅读宽度、角色资料、Ren'Py 标题选项随项目保存；其他工具偏好走独立 UI 存储。目标“不进历史”不要求把这些字段都移出项目文件。
 
 ## 2. 核心更新与历史
@@ -41,7 +41,7 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - [characterSync.ts](../src/utils/characterSync.ts) 的 `synchronizeProjectCharacters` 是完成操作后的统一同步器：speaker trim，按完整 lines 创建/保留/清理资料，清除无效排序引用并追加新角色；保留未变化行、资料、设置和项目引用，不改变 content。`finalizePendingEdit`、`commitProject`、speaker 提交、D1 迁移、历史恢复及保存快照复用。只在完成操作/实际保存时扫描；活动输入不逐字同步。
 - App 角色列表与 Editor 补全读取该完成操作投影的角色键，活动 speaker 中间字符串不更换资料行/候选。正文仍以最新完整 lines 为权威，角色表不能反向改写正文。`characters.ts` 保留安全字典查询、名称引用及候选/排序工具。
 - `renameProjectCharacter` 只在主动全局改名时迁移资料及排序，批量替换行 speaker；重名/无效名称原样返回并由角色行内反馈。Enter 统一 blur 提交，composition/229 不提前提交；Q1 未完成时提示明确注明精确匹配选项尚未提供。普通单行修改、复制/纯文本插入及查找替换经同步器创建/清理，不迁移源资料；纯文本 ID hint 使用安全规范化名称键，仅补新角色。
-- `synchronizeRestoredCharacters` 从当前资料/角色排序与恢复后的 lines 重新同步，已清理角色重新默认创建。旧完整快照仍存在但其中的角色表不参与恢复；非角色设置的完整历史语义留 H1。默认创建仍把引号串写入 id，可选自定义值 UI/解析归 R2。
+- `synchronizeRestoredCharacters` 从当前资料/角色排序与恢复后的 lines 重新同步，已清理角色重新默认创建。旧完整快照仍存在但其中的角色表不参与恢复；非角色设置的完整历史语义留 H1。R2 默认创建空 id，`resolveCharacterExportId` 统一计算实际输出；输入框 placeholder 仅展示默认值。
 - [speakerCommit.ts](../src/utils/speakerCommit.ts) 当前仍清空 `#endmenu` 正文；Editor/LineEditor 仍禁用它的正文。此行为是待修复缺口，不是规范。
 - [search.ts](../src/utils/search.ts) 当前 lowercase 后 indexOf，只有子字符串；App 另有替换匹配算法。长度变化 Unicode 会产生原文偏移错误，完整匹配和区分大小写选项均不存在。
 - [SearchHighlightedText.tsx](../src/components/SearchHighlightedText.tsx)、[searchHighlights.ts](../src/utils/searchHighlights.ts) 优先 CSS Custom Highlight API，回退 mark；绘色不拆文字，回退实际断行待验。
@@ -66,7 +66,7 @@ LineEditor 输入 → beginProjectEdit → live 更新 project
 - 限制：Web Locks 只协调遵守协议的同源存储分区实例。legacy/外部脚本不受锁约束，localStorage 比较与写入也不是原子 CAS；事件和写前核对用于发现/阻断已检测冲突，不能保证任意不遵守协议代码在检查后绝不插写。PWA 安装/真实 BFCache/系统冻结专项仍见 TESTING。
 - [projectValidation.ts](../src/utils/projectValidation.ts) 是恢复/导入及迁移器共同使用的外部格式白名单，`getProjectValidationError` 返回首个错误路径。允许 version 1 或缺版本旧格式；lines 必须为对象数组，speaker/content 必须是字符串。根、行、角色资料、设置和 meta 的未知字段、错误类型、非有限数值及角色键 trim 冲突明确拒绝；不把无法解释的文字转为空串。可修复行 ID 不在外部形状检查中拒绝，Menu 完整性另由结构解析判断。
 - [projectMigration.ts](../src/utils/projectMigration.ts) 自身先校验再生成独立候选：保留首个有效行 ID，预留全部原有效 ID 再修复缺失/错误/重复 ID；生成器碰撞追加后缀，不覆盖后续行。空文档补一条空白行；speaker/角色键及角色排序 trim，content 原样保留，排序去空去重。缺 title/设置/meta/角色资料字段补默认，有限字号/宽度限幅；颜色要求六位 hex，规范外围空白。
-- 兼容现有历史中的 `characters: {名称: 导出ID字符串}` 和对象资料；保留每个已有字符串 ID（含空/空白及与旧默认相同的值），不猜测其来源。迁移候选经 R1 同步器补齐当前角色并清理未使用资料及排序；可选 ID 消费端仍属 R2。`lookupCharacter` 只读自有属性；补全、显示、编辑、保存快照和导出均使用安全查询，`__proto__`/`constructor` 等可作为普通角色，改名复制字典不触发原型 setter。
+- 兼容现有历史中的 `characters: {名称: 导出ID字符串}` 和对象资料；保留每个已有字符串 ID（含空/空白及与旧默认相同的值），不猜测其来源。迁移候选经 R1 同步器补齐当前角色并清理未使用资料及排序；R2 消费端已统一解析可选 ID。`lookupCharacter` 只读自有属性；补全、显示、编辑、保存快照和导出均使用安全查询，`__proto__`/`constructor` 等可作为普通角色，改名复制字典不触发原型 setter。
 - App 文件导入先读取、校验、迁移候选，再确认并调用统一替换边界；失败仅反馈，不提交候选或重置历史。`readLocalProject` 校验失败保留 raw，附具体字段诊断，S1 阻断后续写入；合法迁移仍以原 raw 作为 S3 比较基线，不因初始化修复自动改写存储。取得锁后的重读也走相同链路。保存快照不强制提交活动 speaker，恢复候选再 trim，完成操作已由 R1 同步器统一处理。
 - A1：[asyncProjectScope.ts](../src/utils/asyncProjectScope.ts) 为每个 App 维护同步 session、独立 paste/import 请求序号和操作位置世代，不写入文件或历史。每次 `installProjectState`（新建/重置/导入/重新读取及取得写权）在 React 更新前递增 session，清理历史、剪贴板、焦点及拖选；原会话请求立即失效。App 本次 render 捕获 session，公共 canEdit 和结束编辑/焦点回调拒绝旧会话，防止旧子组件 blur/change 清理或修改新项目；组件仍按会话 key 重挂载。
 - 焦点、范围与内部剪贴板 setter 同步更新 ref/state，异步入口无需等待 effect。粘贴在 await 前固定原选区末行（原文顺序）的 ID、内部剪贴板引用及请求标识；返回后核对权限、session、最新请求、位置世代和目标存在性。主动换位置/进入或继续字段编辑使该粘贴取消并提示，不能重定向或抢新焦点；目标删除不回退文末。有效结果仍经原 commitProjectUpdate 形成一次事务。
