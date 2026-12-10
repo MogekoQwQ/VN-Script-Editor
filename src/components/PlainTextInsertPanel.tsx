@@ -15,6 +15,7 @@ export type PlainTextInsertPayload = { lines: ScriptLine[]; characterIdHints: Re
 
 type PlainTextInsertPanelProps = {
   onInsert: (payload: PlainTextInsertPayload) => boolean
+  draft?: ReturnType<typeof usePlainTextInsertDraft>
 }
 
 const TEXT = {
@@ -47,7 +48,7 @@ const hashOptions: Array<[HashMatchMode, string]> = [
   ["markdown-heading", TEXT.markdownHeading], ["note-and-internal-heading", TEXT.noteAndInternalHeading], ["none", TEXT.noMatch]
 ]
 
-export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
+export function usePlainTextInsertDraft() {
   const [text, setText] = useState("")
   const [options, setOptions] = useState<PlainTextPatternOptions>(() => loadEditorUiState().plainTextOptions)
   useEditorUiCache({ plainTextOptions: options })
@@ -61,6 +62,20 @@ export function PlainTextInsertPanel({ onInsert }: PlainTextInsertPanelProps) {
     setExcludedSpeakers((current) => new Set([...current].filter((speaker) => available.has(speaker))))
   }, [provisional.speakerCandidates])
 
+  return { text, setText, options, setOptions, excludedSpeakers, setExcludedSpeakers, statusText, setStatusText, provisional, result }
+}
+
+function StandalonePlainTextPanel({ onInsert }: PlainTextInsertPanelProps) {
+  const draft = usePlainTextInsertDraft()
+  return <PlainTextInsertPanel onInsert={onInsert} draft={draft} />
+}
+
+export function PlainTextInsertPanel({ onInsert, draft }: PlainTextInsertPanelProps) {
+  return draft ? <PlainTextInsertContent onInsert={onInsert} draft={draft} /> : <StandalonePlainTextPanel onInsert={onInsert} />
+}
+
+function PlainTextInsertContent({ onInsert, draft }: PlainTextInsertPanelProps & { draft: ReturnType<typeof usePlainTextInsertDraft> }) {
+  const { text, setText, options, setOptions, excludedSpeakers, setExcludedSpeakers, statusText, setStatusText, provisional, result } = draft
   const toggleExcluded = (speaker: string, checked: boolean) => setExcludedSpeakers((current) => {
     const next = new Set(current)
     if (checked) next.delete(speaker)

@@ -3,7 +3,7 @@ import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { AboutPanel } from "./AboutPanel"
 import { CharacterMapEditor } from "./CharacterMapEditor"
 import { ExportPanel } from "./ExportPanel"
-import { PlainTextInsertPanel, type PlainTextInsertPayload } from "./PlainTextInsertPanel"
+import { PlainTextInsertPanel, usePlainTextInsertDraft, type PlainTextInsertPayload } from "./PlainTextInsertPanel"
 import { SavePanel } from "./SavePanel"
 import { SearchReplacePanel } from "./SearchReplacePanel"
 import { StatsPanel } from "./StatsPanel"
@@ -151,6 +151,7 @@ export function RightPanel({
   onSearchFocusChange
 }: RightPanelProps) {
   const [showCharacterStatistics, setShowCharacterStatistics] = useState(() => loadEditorUiState().showCharacterStatistics)
+  const plainTextDraft = usePlainTextInsertDraft()
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
   useEditorUiCache({ sidebarSections: openSections, showCharacterStatistics })
 
@@ -240,7 +241,7 @@ export function RightPanel({
         open={openSections.plainTextInsert}
         onToggle={() => toggleSection("plainTextInsert")}
       >
-        <fieldset disabled={readOnly} className="readonly-controls"><PlainTextInsertPanel onInsert={onInsertPlainText} /></fieldset>
+        <fieldset disabled={readOnly} className="readonly-controls"><PlainTextInsertPanel onInsert={onInsertPlainText} draft={plainTextDraft} /></fieldset>
       </Section>
 
       <Section

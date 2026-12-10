@@ -373,3 +373,5 @@ H2 Chromium 同一隔离源/环境、10000 行样本：清零后在 stress_4 连
 ## 阶段 4 实施验证（2026-12-11）
 
 E1 基准 8acd9bf + E1 工作树：三个相关逻辑测试及应用 noEmit 通过。Windows x64、内置 Chromium 158、1280×720/DPR1、127.0.0.1:5197 隔离 D1 样本；speaker Tab 可进入 endmenu content，输入 E1 后内容保留，DOM class 为 line-note。首次工具启动及导航超时后按实际页面状态继续成功，未操作真实用户数据。阅读稿选项、Ren’Py 不输出正文及迁移/保存/复制/纯文本保真有逻辑断言；真实打印未测。旧清空断言按已确认 E1 契约改为保留，并保留其他标记/历史断言。
+
+U1 基准 5d38f32 + U1 工作树（另有临时文件规则提交 f7d84cf）：plainTextBranch/plainTextPanel/panelHeadings 三文件、应用 noEmit 通过。相同 Chromium 隔离源：输入两角色草稿并取消兰候选，收起后 textarea 数量为0，展开后原文及取消状态保留；新建项目后草稿为空。解析/规则在会话 hook 持有，不在隐藏面板挂载输入框，不将草稿写入项目。
