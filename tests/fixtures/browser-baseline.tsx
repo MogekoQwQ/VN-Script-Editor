@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { installRegressionIo } from "./regressionIo"
 import { observeEditorWork } from "../../src/utils/editorWork"
 import React, { Profiler } from "react"
 import { createRoot } from "react-dom/client"
@@ -6,6 +7,8 @@ import App from "../../src/App"
 import "../../src/App.css"
 import { createRepresentativeLongProject } from "./longProject"
 import { STORAGE_KEY } from "../../src/utils/projectStorage"
+
+installRegressionIo()
 
 // Dedicated loopback port + fresh browser context only. Never seed a normal app origin.
 if (location.hostname !== "127.0.0.1" || location.port !== "5197") {
@@ -17,6 +20,7 @@ if (new URLSearchParams(location.search).get("locks") === "off") {
 const controls = document.getElementById("baseline-controls")!
 controls.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#fff;border:1px solid #aaa;font:12px monospace;max-height:160px;overflow:auto;padding:6px"
 const output = document.createElement("pre")
+output.id = "baseline-report"
 output.style.margin = "4px"
 let work: Record<string, number> = {}
 const stopWork = observeEditorWork(kind => { work[kind] = (work[kind] ?? 0) + 1 })
@@ -107,7 +111,14 @@ function button(label: string, action: () => void, preserveFocus = false) {
   el.onclick = action
   controls.append(el)
 }
-button("隐藏测量栏", () => { controls.hidden = true })
+const showControls = document.createElement("button")
+showControls.textContent = "显示测量栏"
+showControls.hidden = true
+showControls.style.cssText = "position:fixed;bottom:0;left:0;z-index:9999;font:12px monospace"
+showControls.onmousedown = event => event.preventDefault()
+showControls.onclick = () => { controls.hidden = false; showControls.hidden = true }
+document.body.append(showControls)
+button("隐藏测量栏", () => { controls.hidden = true; showControls.hidden = false })
 button("载入万行样本", () => seed(JSON.stringify(createRepresentativeLongProject())))
 button("读取 DOM 基线", report, true)
 button("清零测量", () => {
