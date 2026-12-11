@@ -62,7 +62,6 @@ export function SavePanel({
           <span className="save-status-label">{TEXT.status}</span>
           <strong role="status" aria-live="polite" className="stats-value save-status-text">{statusText}</strong>
         </div>
-        {permissionControls}
       </div>
 
       {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
@@ -82,6 +81,7 @@ export function SavePanel({
         </button>
       </div>
 
+      {permissionControls}
       <input
         ref={fileInputRef}
         className="panel-file-input"

@@ -12,7 +12,7 @@ for (const state of ["writer", "readonly", "checking", "conflict", "paused", "un
   const html = renderToStaticMarkup(<SavePanel readOnly={state !== "writer"} permissionControls={controls}
     projectTitle="测试" statusText="状态" operationStatusText="" canRetrySave={false} onRetrySave={noop}
     onProjectTitleChange={noop} onExportProjectFile={noop} onImportProjectFile={noop} onCreateBlankProject={noop} onResetToDefaultProject={noop} />)
-  assert(html.indexOf("保存状态") < html.indexOf("编辑权限"))
+  assert(html.indexOf("重置为示例项目") < html.indexOf("编辑权限"), "permission controls follow all project actions")
   assert(!html.includes("writer-access-notice"), "permissions no longer use a floating notice")
   if (state === "writer") {
     assert(html.includes("保存并释放编辑权") && !html.includes("重新读取并申请编辑权"))
