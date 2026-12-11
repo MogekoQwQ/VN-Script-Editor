@@ -226,6 +226,17 @@ const a1Project = (title = "A1 三行项目") => ({
   settings: { exportHeadings: true, indent: "", readingWrapChars: 32, editorFontSize: 16 }
 })
 button("A1 载入三行项目", () => seed(JSON.stringify(a1Project())))
+button("EX1 载入选区导出样本", () => seed(JSON.stringify({
+  ...a1Project("共通线"),
+  characters: { 兰: { id: "lan", color: "#112233" } },
+  lines: [
+    ["#1", "完整章节"], ["兰", '台词 "引号"\\路径\n下一行 [变量]{b}'], ["", "旁白"],
+    ["#menu", "去哪里？"], ["#option", "书店"], ["兰", "分支一"],
+    ["#option", "回家"], ["#", "备注"], ["#endmenu", "汇合备注"],
+    ["#1", "不完整片段"], ["#option", "孤立选项"], ["", "孤立后旁白"],
+    ["#endmenu", "孤立结束备注"], ["#menu", "未闭合"], ["新角色", "末行台词"]
+  ].map(([speaker, content], index) => ({ id: `ex_${index}`, speaker, content }))
+})))
 for (const label of ["A", "B"]) {
   button(`A1 开始导入 ${label}`, () => chooseFile("", `delayed-${label}.vns`), true)
   button(`A1 完成导入 ${label}`, () => finishFile(`delayed-${label}.vns`, JSON.stringify(a1Project(`A1 导入 ${label}`))), true)

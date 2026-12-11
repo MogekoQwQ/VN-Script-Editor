@@ -76,7 +76,9 @@ H1 的 `HistoryFrame` 只保存 lines 与焦点范围，不再保存项目元数
 - 焦点、范围与内部剪贴板 setter 同步更新 ref/state，异步入口无需等待 effect。粘贴在 await 前固定原选区末行（原文顺序）的 ID、内部剪贴板引用及请求标识；返回后核对权限、session、最新请求、位置世代和目标存在性。主动换位置/进入或继续字段编辑使该粘贴取消并提示，不能重定向或抢新焦点；目标删除不回退文末。有效结果仍经原 commitProjectUpdate 形成一次事务。
 - 同类请求后发优先（即使新请求失败或被取消，也不回退旧请求）；paste/import 分通道，成功安装项目再统一使旧操作失效。导入 file.text 完成后核对身份，沿 D1 解析/迁移候选，再确认替换；读取期间项目引用变化会在确认中提示替换最新内容。旧成功/错误均不发布提示。SavePanel/RecoveryPanel 捕获 File 后同步清空 input，再等待读取，避免旧完成回调清除新选择；不强制活动字段失焦。
 - [editorUiStorage.ts](../src/utils/editorUiStorage.ts)、[useEditorUiCache.ts](../src/hooks/useEditorUiCache.ts) 合并偏好，300ms 延迟及 pagehide 写入；不保存正文、查找/替换文本和纯文本草稿。项目会话 key 重建 Editor/Outline/RightPanel，清理原工具会话；收起仅卸载 UI，U1 草稿保持在 RightPanel 会话层。S3 权限变更与 A1 会话/请求检查共同隔离旧异步结果。
-- [exportRenpy.ts](../src/utils/exportRenpy.ts) 校验 Menu、生成片段；[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供浏览器打印，`#endmenu` 按备注选项输出。importPlainText 的引号扫描单次还原 `\"`、`\\`、`\n`，未知转义原样保留；支持双引号旁白/名称及简单 token 台词，保留引号内空白，长 Ren’Py 名称不受中文冒号候选长度限制。token 无法反推显示名/资料，解析失败回退原文；不解析完整工程。
+- [exportRenpy.ts](../src/utils/exportRenpy.ts) 全文仍校验 Menu；`fragment:true` 跳过结构校验，以局部栈处理 Menu/孤立 Option/结束标记，复用普通行输出和转义，不读取选区外结构。空选项沿用 pass，endmenu 正文不进入脚本。[exportPdfHtml.ts](../src/utils/exportPdfHtml.ts) 生成 HTML 供打印，endmenu 按备注选项输出；可选 documentTitle 供选区文件/预览标题一致，全文默认标题保持。
+- EX1：App 为现有 lineRangeSelection 补充明确选择标志（gutter/章节选择为真，普通焦点/字段/导航/历史恢复/会话替换为假），不新增独立选区端点。RightPanel 会话层持有 exportScope，Section 卸载不重置、项目 key 重挂载默认全文。ExportPanel 接收显示用端点/共享顺序索引；执行时 getter 读取 projectRef/选区 ref 和 DocumentIndex 最新索引，[exportRange.ts](../src/utils/exportRange.ts) 检查端点与实际行一致，切片复用原行/资料/设置。失效时拒绝而非回退全文；不调用编辑器隐藏范围 guard、事务或保存。`.vns` 原完整快照路径不受影响。
+- importPlainText 的引号扫描单次还原 `\"`、`\\`、`\n`，未知转义原样保留；支持双引号旁白/名称及简单 token 台词，保留引号内空白，长 Ren’Py 名称不受中文冒号候选长度限制。token 无法反推显示名/资料，解析失败回退原文；不解析完整工程。
 - C1 已移除无入口的清除回调/props 链及 storage.clear；存储边界仅需读取/写入，不暴露项目槽删除接口。新建/重置/导入和恢复后的明确替换各保留原有确认及写入保护。
 - [vite.config.ts](../vite.config.ts) 统一 Pages base/PWA 路径；[deploy-pages.yml](../.github/workflows/deploy-pages.yml) 对 main push 构建部署。根目录生成的 vite.config.js/d.ts、tsbuildinfo、dist 已忽略，不是另一套业务源代码。
 

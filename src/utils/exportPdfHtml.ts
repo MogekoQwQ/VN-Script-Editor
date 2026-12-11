@@ -6,6 +6,7 @@ import { resolveCharacterColor } from "./colors"
 export type PdfExportOptions = {
   includeHeadings: boolean
   includeNotes: boolean
+  documentTitle?: string
 }
 
 const NOTE_LABEL = "\u3010\u5907\u6ce8\u3011"
@@ -97,7 +98,7 @@ export function buildPrintableHtml(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(project.title.trim() || "未命名项目")}-${escapeHtml(PREVIEW_TITLE)}</title>
+    <title>${options.documentTitle !== undefined ? escapeHtml(options.documentTitle) : `${escapeHtml(project.title.trim() || "未命名项目")}-${escapeHtml(PREVIEW_TITLE)}`}</title>
     <style>
       @page {
         size: A4;

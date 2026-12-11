@@ -14,8 +14,12 @@ import type { SearchOptions, SearchScope } from "../utils/search"
 import type { RangeStats, StatsSnapshot } from "../utils/stats"
 import { loadEditorUiState, type SidebarSectionKey } from "../utils/editorUiStorage"
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
+import type { ExportScope, ExportSource } from "../utils/exportRange"
 
 type RightPanelProps = {
+  exportSelection: ExportSource["selection"]
+  exportIndexById: ExportSource["indexById"]
+  getExportSource: () => ExportSource
   structure: ScriptStructure
   readOnly?: boolean
   statistics: StatsSnapshot
@@ -106,6 +110,9 @@ function Section({ title, open, onToggle, children }: SectionProps) {
 }
 
 export function RightPanel({
+  exportSelection,
+  exportIndexById,
+  getExportSource,
   structure,
   readOnly = false,
   statistics,
@@ -157,6 +164,7 @@ export function RightPanel({
 }: RightPanelProps) {
   const [showCharacterStatistics, setShowCharacterStatistics] = useState(() => loadEditorUiState().showCharacterStatistics)
   const plainTextDraft = usePlainTextInsertDraft()
+  const [exportScope, setExportScope] = useState<ExportScope>("all")
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
   useEditorUiCache({ sidebarSections: openSections, showCharacterStatistics })
 
@@ -279,7 +287,9 @@ export function RightPanel({
         open={openSections.export}
         onToggle={() => toggleSection("export")}
       >
-        <ExportPanel structure={structure} readOnly={readOnly} project={project} onExportHeadingsChange={onExportHeadingsChange} />
+        <ExportPanel structure={structure} readOnly={readOnly} project={project} onExportHeadingsChange={onExportHeadingsChange}
+          selection={exportSelection} indexById={exportIndexById} getExportSource={getExportSource}
+          scope={exportScope} onScopeChange={setExportScope} />
       </Section>
 
       <Section

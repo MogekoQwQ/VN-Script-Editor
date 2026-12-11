@@ -46,6 +46,7 @@ import {
   resolveCharacterDisplayOrder
 } from "./utils/characters"
 import { DocumentIndex } from "./utils/documentIndex"
+import type { ExportSource } from "./utils/exportRange"
 import { getStatisticsRange, ProjectStatsIndex } from "./utils/stats"
 import { loadEditorUiState, resolveCachedFocus, saveEditorUiState } from "./utils/editorUiStorage"
 import { useEditorUiCache } from "./hooks/useEditorUiCache"
@@ -185,6 +186,8 @@ export default function App() {
     initialLineId ? { anchorLineId: initialLineId, focusLineId: initialLineId } : null
   )
   const [lineClipboard, setLineClipboardState] = useState<LineClipboard>({ lines: [], plainText: "" })
+  const [hasExplicitLineSelection, setHasExplicitLineSelection] = useState(false)
+  const explicitLineSelectionRef = useRef(false)
   const [isTextEditing, setIsTextEditing] = useState(false)
   const [isRangeDragging, setIsRangeDragging] = useState(false)
   const [operationStatusText, setOperationStatusText] = useState("")
@@ -224,7 +227,9 @@ export default function App() {
     lastFocusedLineIdRef.current = value
     setLastFocusedLineIdState(value)
   }
-  const setLineRangeSelection = (value: LineRangeSelection | null) => {
+  const setLineRangeSelection = (value: LineRangeSelection | null, explicit = false) => {
+    explicitLineSelectionRef.current = explicit && value !== null
+    setHasExplicitLineSelection(explicitLineSelectionRef.current)
     const previous = lineRangeSelectionRef.current
     if (previous?.anchorLineId !== value?.anchorLineId || previous?.focusLineId !== value?.focusLineId) asyncScope.changeTarget()
     lineRangeSelectionRef.current = value
@@ -547,7 +552,7 @@ export default function App() {
     const anchorLineId = extend && lineRangeSelectionRef.current
       ? lineRangeSelectionRef.current.anchorLineId
       : lineId
-    setLineRangeSelection({ anchorLineId, focusLineId: lineId })
+    setLineRangeSelection({ anchorLineId, focusLineId: lineId }, true)
     handleActiveLineChange(lineId)
     setIsTextEditing(false)
   }
@@ -556,7 +561,7 @@ export default function App() {
     if (!isCurrentSession()) return
     const currentSelection = lineRangeSelectionRef.current
     if (!currentSelection) return
-    setLineRangeSelection({ ...currentSelection, focusLineId: lineId })
+    setLineRangeSelection({ ...currentSelection, focusLineId: lineId }, true)
     handleActiveLineChange(lineId)
     setIsTextEditing(false)
   }
@@ -1265,7 +1270,7 @@ export default function App() {
         onRangeDragChange={dragging => { if (isCurrentSession()) setIsRangeDragging(dragging) }}
         onSelectChapter={(selection) => {
           if (!isCurrentSession()) return
-          setLineRangeSelection(selection)
+          setLineRangeSelection(selection, true)
           setActiveLineId(selection.focusLineId)
           setLastFocusedLineId(selection.focusLineId)
           setIsTextEditing(false)
@@ -1307,6 +1312,13 @@ export default function App() {
 
       <RightPanel
         structure={scriptStructure}
+        exportSelection={hasExplicitLineSelection ? lineRangeSelection : null}
+        exportIndexById={documentView.order.indexById}
+        getExportSource={(): ExportSource => ({
+          project: projectRef.current,
+          selection: explicitLineSelectionRef.current ? lineRangeSelectionRef.current : null,
+          indexById: documentIndex.update(projectRef.current.lines).order.indexById
+        })}
         key={`tools-${editorSession}`}
         readOnly={!canEdit()}
         statistics={statistics}
