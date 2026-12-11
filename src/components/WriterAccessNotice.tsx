@@ -1,4 +1,5 @@
 import type { WriterState } from "../utils/singleWriter"
+import { InfoTooltip } from "./InfoTooltip"
 
 type Props = {
   state: WriterState
@@ -19,15 +20,29 @@ export function WriterAccessNotice({ state, externalChanged, onAcquire, onReload
       : "退出前保存失败，已暂停编辑和保存。当前窗口内容保留，请先导出备份。",
     paused: "项目写入已暂停，恢复时将重新读取最新保存。"
   }
-  return <aside className="writer-access-notice" role={state === "conflict" ? "alert" : "status"}>
-    <p>{messages[state]}</p>
-    {externalChanged && state !== "conflict" && <p>本地保存已更新，本窗口仍显示此前载入的版本。</p>}
+  const labels: Record<WriterState, string> = { checking: "确认中", writer: "持有写入权", readonly: "只读", unavailable: "不可用（只读）", conflict: "写入冲突（只读）", paused: "已暂停（只读）" }
+  return <div className="writer-access-controls">
+    <div className="stats-row"><span className="save-status-label">编辑权限</span><strong className="stats-value" role="status">{labels[state]}</strong></div>
+    {(state === "conflict" || state === "unavailable") && <p className="panel-hint" role="alert">{messages[state]}</p>}
+    {externalChanged && state !== "conflict" && <p className="panel-hint">本地保存已更新，本窗口仍显示此前载入的版本。</p>}
     <div className="panel-actions">
-      {state === "writer" ? <button type="button" onClick={onRelease}>保存并释放编辑权</button> : <>
+      {state === "writer" ? <span className="permission-action"><button type="button" onClick={onRelease}>保存并释放编辑权</button><InfoTooltip label="关于保存并释放编辑权" text="保存当前项目并释放编辑权限，使其他窗口能够取得编辑权限。释放后，当前窗口将进入只读状态。" /></span> : <>
         <button type="button" disabled={state === "checking"} onClick={onAcquire}>重新读取并申请编辑权</button>
         <button type="button" onClick={onReload}>重新读取最新保存</button>
       </>}
       {state === "conflict" && <button type="button" onClick={onExport}>导出当前窗口备份</button>}
     </div>
-  </aside>
+  </div>
+}
+
+export function WriterStatusNotice({ state, externalChanged, onShowSave }: { state: WriterState; externalChanged: boolean; onShowSave?: () => void }) {
+  if (state === "writer" && !externalChanged) return null
+  const text = state === "conflict" ? "写入冲突：编辑与保存已暂停，请先备份当前窗口。"
+    : state === "unavailable" ? "编辑权限不可用，当前只读。"
+    : state === "checking" ? "正在确认编辑权限。"
+    : externalChanged ? "本地保存已更新，当前窗口只读且仍显示旧版本。"
+    : state === "paused" ? "编辑权限已暂停，当前只读。" : "当前窗口只读，自动保存已暂停。"
+  return <div className={`workspace-notice ${state === "conflict" || state === "unavailable" ? "is-error" : "is-info"}`} role={state === "conflict" || state === "unavailable" ? "alert" : "status"}>
+    <span title={text}>{text}</span>{onShowSave && <button type="button" onClick={onShowSave}>查看保存</button>}
+  </div>
 }

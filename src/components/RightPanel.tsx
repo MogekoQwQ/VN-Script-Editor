@@ -1,5 +1,5 @@
 import type { ScriptStructure } from "../utils/scriptStructure"
-import { useLayoutEffect, useState, type ReactNode, type Ref } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { AboutPanel } from "./AboutPanel"
 import { CharacterMapEditor } from "./CharacterMapEditor"
@@ -17,6 +17,8 @@ import { useEditorUiCache } from "../hooks/useEditorUiCache"
 import type { ExportScope, ExportSource } from "../utils/exportRange"
 
 type RightPanelProps = {
+  permissionControls: ReactNode
+  saveFocusRequest: number
   exportSelection: ExportSource["selection"]
   exportIndexById: ExportSource["indexById"]
   getExportSource: () => ExportSource
@@ -77,6 +79,7 @@ type RightPanelProps = {
 type SectionKey = SidebarSectionKey
 
 type SectionProps = {
+  headerRef?: Ref<HTMLButtonElement>
   title: string
   open: boolean
   onToggle: () => void
@@ -96,10 +99,10 @@ const LABELS = {
   editorFontSize: "文字大小"
 }
 
-function Section({ title, open, onToggle, children }: SectionProps) {
+function Section({ title, open, onToggle, children, headerRef }: SectionProps) {
   return (
     <section className="panel-section">
-      <button type="button" className="panel-section-header" aria-expanded={open} onClick={onToggle}>
+      <button ref={headerRef} type="button" className="panel-section-header" aria-expanded={open} onClick={onToggle}>
         <span className="panel-section-caret" aria-hidden="true" />
         <span>{title}</span>
       </button>
@@ -110,6 +113,8 @@ function Section({ title, open, onToggle, children }: SectionProps) {
 }
 
 export function RightPanel({
+  permissionControls,
+  saveFocusRequest,
   exportSelection,
   exportIndexById,
   getExportSource,
@@ -165,8 +170,13 @@ export function RightPanel({
   const [showCharacterStatistics, setShowCharacterStatistics] = useState(() => loadEditorUiState().showCharacterStatistics)
   const plainTextDraft = usePlainTextInsertDraft()
   const [exportScope, setExportScope] = useState<ExportScope>("all")
+  const saveHeader = useRef<HTMLButtonElement>(null)
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
   useEditorUiCache({ sidebarSections: openSections, showCharacterStatistics })
+
+  useLayoutEffect(() => {
+    if (saveFocusRequest > 0) { setOpenSections(sections => ({ ...sections, save: true })); saveHeader.current?.focus() }
+  }, [saveFocusRequest])
 
   useLayoutEffect(() => {
     if (searchFocusRequest > 0) setOpenSections((sections) => ({ ...sections, search: true }))
@@ -188,8 +198,9 @@ export function RightPanel({
         <h2>工具</h2>
       </div>
       <div id="sidebar-content" className="sidebar-contents" hidden={isCollapsed}>
-      <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")}>
+      <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")} headerRef={saveHeader}>
         <SavePanel readOnly={readOnly}
+          permissionControls={permissionControls}
           projectTitle={project.title}
           statusText={saveStatusText}
           operationStatusText={operationStatusText}

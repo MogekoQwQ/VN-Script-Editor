@@ -3,7 +3,7 @@ import { APP_NAME, APP_VERSION } from "./constants/app"
 import { Editor, type FocusField, type FocusRequest, type ScrollRequest } from "./components/Editor"
 import { Outline } from "./components/Outline"
 import { RecoveryPanel } from "./components/RecoveryPanel"
-import { WriterAccessNotice } from "./components/WriterAccessNotice"
+import { WriterAccessNotice, WriterStatusNotice } from "./components/WriterAccessNotice"
 import { createSingleWriter, bindSingleWriterLifecycle, type WriterState } from "./utils/singleWriter"
 import { AutosaveFailureNotice } from "./components/AutosaveFailureNotice"
 import { createAutosave, autosaveStatusText, bindAutosaveLifecycle, type AutosaveStatus } from "./utils/autosave"
@@ -180,6 +180,7 @@ export default function App() {
   const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(initialUiState.outlineCollapsed)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(initialUiState.sidebarCollapsed)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
+  const [saveFocusRequest, setSaveFocusRequest] = useState(0)
   const [focusRequest, setFocusRequest] = useState<FocusTarget>(null)
   const [scrollRequest, setScrollRequest] = useState<ScrollTarget>(() => initialLineId && initialLineId !== initialProjectState.project.lines[0]?.id ? { lineId: initialLineId, requestKey: createLineId() } : null)
   const [lineRangeSelection, setLineRangeSelectionState] = useState<LineRangeSelection | null>(
@@ -454,6 +455,7 @@ export default function App() {
   }
 
   const installProjectState = (nextProject: VNProject, persisted: boolean) => {
+    setSaveFocusRequest(0)
     asyncScope.reset()
     autosave.replace(nextProject, persisted)
     saveEditorUiState({ collapsedOutlineIds: [], activeLineId: nextProject.lines[0]?.id ?? null })
@@ -1241,19 +1243,23 @@ export default function App() {
     onRelease={() => { if (storage.blocked || autosave.flush()) writer.release() }}
     onExport={handleExportProjectFile} />
 
-  if (recovery) return <>{accessNotice}<RecoveryPanel readOnly={!writer.canWrite} recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
+  const showSavePanel = () => { setIsSidebarCollapsed(false); setSaveFocusRequest(request => request + 1) }
+  const statusNotice = writer.canWrite && saveState.hasFailure
+    ? <AutosaveFailureNotice onShowSave={showSavePanel} />
+    : <WriterStatusNotice state={writerState} externalChanged={externalChanged} onShowSave={recovery ? undefined : showSavePanel} />
+
+  if (recovery) return <div className="workspace-shell"><div className="workspace-main"><RecoveryPanel permissionControls={accessNotice} readOnly={!writer.canWrite} recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
     onBackup={() => {
       if (recovery.kind !== "invalid") return
       const started = downloadRecoveryBackup(recovery.raw)
 
       setOperationStatusText(started ? "已发起原始数据下载，请确认文件已保存。" : "备份下载失败，原始数据仍受保护，请重试。")
     }}
-    onCreate={handleCreateBlankProject} onReset={handleResetToDefaultProject} onImport={handleImportProjectFile} /></>
+    onCreate={handleCreateBlankProject} onReset={handleResetToDefaultProject} onImport={handleImportProjectFile} /></div><footer className="workspace-status-bar">{statusNotice}</footer></div>
 
   return (
+    <div className="workspace-shell"><div className="workspace-main">
     <div className={`app-shell ${isOutlineCollapsed ? "is-outline-collapsed" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
-      {accessNotice}
-      {writer.canWrite && saveState.hasFailure && <AutosaveFailureNotice onRetry={() => autosave.flush()} onExport={handleExportProjectFile} />}
       <Outline
         structure={scriptStructure}
         isCollapsed={isOutlineCollapsed}
@@ -1311,6 +1317,8 @@ export default function App() {
       />
 
       <RightPanel
+        permissionControls={accessNotice}
+        saveFocusRequest={saveFocusRequest}
         structure={scriptStructure}
         exportSelection={hasExplicitLineSelection ? lineRangeSelection : null}
         exportIndexById={documentView.order.indexById}
@@ -1369,5 +1377,6 @@ export default function App() {
         onSearchFocusChange={setIsSearchFocused}
       />
     </div>
+    </div><footer className="workspace-status-bar">{statusNotice}</footer></div>
   )
 }

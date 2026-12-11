@@ -37,50 +37,28 @@
 
 .save-status-label { flex-shrink: 0; white-space: nowrap; }
 .readonly-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
-.writer-access-notice {
-  position: fixed;
-  z-index: 40;
-  left: 16px;
-  bottom: 16px;
-  max-width: min(450px, calc(100vw - 32px));
-  padding: 10px 12px;
-  border: 1px solid #94a3b8;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: #334155;
-  font-size: 12px;
-  box-shadow: 0 2px 10px #0001;
-}
-.writer-access-notice p { margin: 0 0 6px; }
-.writer-access-notice button {
-  padding: 3px 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #fff;
-  color: inherit;
-}
-
-.autosave-failure-notice {
-  position: fixed;
-  z-index: 50;
-  right: 16px;
-  bottom: 16px;
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 12px;
-  border: 1px solid #d97706;
-  border-radius: 10px;
-  background: #fff7ed;
-  color: #78350f;
-  font-size: 13px;
-  box-shadow: 0 4px 16px #0002;
-}
-.autosave-failure-notice p { margin: 0 0 8px; }
-.autosave-failure-notice button {
-  padding: 4px 10px;
-  border: 1px solid #d97706;
-  border-radius: 6px;
-  background: #fff;
-  color: inherit;
+/* Status has a permanent, separate row so notices never cover or resize the editor. */
+.workspace-shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; }
+.workspace-main { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
+.workspace-main > .app-shell { height: 100%; }
+.workspace-main > .recovery-shell { min-height: 100%; }
+.workspace-status-bar { flex: 0 0 36px; min-width: 0; height: 36px; }
+.workspace-notice { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 12px; border-top: 1px solid #cbd5e1; font-size: 12px; }
+.workspace-notice.is-info { color: #334155; background: #f1f5f9; }
+.workspace-notice.is-error { color: #78350f; background: #fff7ed; border-color: #d97706; }
+.workspace-notice > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace-notice button { flex-shrink: 0; min-height: 24px; padding: 0 8px; border: 1px solid rgba(0,0,0,.12); border-radius: 999px; background: #fff; color: #334155; font-size: 12px; }
+.writer-access-controls { display: flex; flex-direction: column; min-width: 0; gap: 6px; }
+.writer-access-controls .panel-hint { margin: 0; }
+.permission-action { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.info-tooltip-trigger,
+.right-panel .info-tooltip-trigger,
+.recovery-panel .info-tooltip-trigger { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; min-height: 16px; padding: 0; border: 1px solid #94a3b8; border-radius: 50%; background: transparent; color: #64748b; font: 11px/1 sans-serif; }
+.info-tooltip-trigger:hover { background: #f1f5f9; }
+.info-tooltip-trigger:focus-visible { outline: 2px solid #64748b; outline-offset: 2px; }
+.info-tooltip-content { position: fixed; z-index: 80; max-width: min(260px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; background: #f8fafc; color: #334155; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; box-shadow: 0 2px 8px #0001; }
+@media (max-width: 640px) {
+  .workspace-main > .app-shell { height: auto; min-height: 100%; }
 }
 
 * {
@@ -1198,6 +1176,7 @@ code {
   display: none;
 }
 
+.save-panel > .panel-field,
 .search-input-row {
   grid-template-columns: 3.8rem minmax(0, 1fr);
 }

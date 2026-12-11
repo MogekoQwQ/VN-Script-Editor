@@ -1,6 +1,7 @@
-import { useRef, type ChangeEvent } from "react"
+import { useRef, type ChangeEvent, type ReactNode } from "react"
 
 type SavePanelProps = {
+  permissionControls?: ReactNode
   readOnly?: boolean
   projectTitle: string
   statusText: string
@@ -24,6 +25,7 @@ const TEXT = {
 }
 
 export function SavePanel({
+  permissionControls,
   readOnly = false,
   projectTitle,
   statusText,
@@ -60,6 +62,7 @@ export function SavePanel({
           <span className="save-status-label">{TEXT.status}</span>
           <strong role="status" aria-live="polite" className="stats-value save-status-text">{statusText}</strong>
         </div>
+        {permissionControls}
       </div>
 
       {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
