@@ -1225,7 +1225,7 @@ code {
 .export-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .export-group + .export-group {
@@ -1239,6 +1239,11 @@ code {
   font-size: 11px;
   line-height: 1.4;
 }
+
+/* Export feedback occupies space only when there is something to report.
+   Search uses the shared status style and retains its own layout. */
+.export-panel .export-status { min-height: 0; }
+.export-panel .panel-actions button:disabled { opacity: 0.4; cursor: default; }
 
 .right-panel .panel-actions button {
   max-width: 100%;

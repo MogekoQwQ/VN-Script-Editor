@@ -22,11 +22,12 @@
 | --- | --- |
 | 开发/修改功能、修复 Bug | [SPEC](./docs/SPEC.md) 相关规则、[ARCHITECTURE](./docs/ARCHITECTURE.md) 相关调用链、[TESTING](./docs/TESTING.md) |
 | 性能优化 | ARCHITECTURE、TESTING，涉及语义再读 SPEC |
+| 新增/修改 UI、布局及控件 | [UI](./docs/UI.md)、相关 SPEC/ARCHITECTURE、TESTING 的局部视觉要求 |
 | 实施计划 | [ROADMAP](./docs/ROADMAP.md) 对应任务及引用章节 |
 | 用户文档 | 当前实际代码、本文 README 规范 |
 | 发布新版本 | ROADMAP、TESTING、[CHANGELOG](./docs/CHANGELOG.md)、[README](./README.md) |
 
-不必每次读完全部文档或重审仓库；跨模块任务再扩大范围。SPEC 是确认需求，ARCHITECTURE 是实际实现，ROADMAP 是差距/状态，TESTING 是方法/证据，CHANGELOG 只记已完成的重要变更。不能将计划写成已经实现。
+不必每次读完全部文档或重审仓库；跨模块任务再扩大范围。SPEC 是确认需求，UI 是视觉/布局/控件规范，ARCHITECTURE 是实际实现，ROADMAP 是差距/状态，TESTING 是方法/证据，CHANGELOG 只记已完成的重要变更。不能将计划写成已经实现。
 
 ## 工作规范
 
@@ -69,6 +70,7 @@
 | 架构/兼容性改变 | ARCHITECTURE、ROADMAP、CHANGELOG，必要时 SPEC |
 | 测试方法/验收或基线改变 | TESTING |
 | 长期开发原则改变 | AGENTS |
+| 视觉层级、布局尺度或公共控件规范改变 | UI，必要时 TESTING；后续 UI 任务先查阅 UI 并复用现有样式 |
 | 普通局部样式/代码微调 | 通常无需改文档 |
 
 每类信息在主要归属文档完整维护，其余相对链接引用；不机械修改全部文档。任务完成更新状态，稳定成果从 ROADMAP 压缩/移除并记重要 CHANGELOG；实现与测试未完成不能提前标通过。只在用户功能、用法、安装或必要注意事项变化时更新 README。保持长期原则稳定，不积累无限流水账。

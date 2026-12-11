@@ -124,7 +124,7 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
           <label><input type="radio" name="export-scope" checked={scope === "all"} onChange={() => changeScope("all")} />全文</label>
           <label><input type="radio" name="export-scope" checked={scope === "selection"} disabled={!bounds} onChange={() => changeScope("selection")} />选区</label>
         </div>
-        <div className="export-status" role="status">{bounds ? `第 ${bounds.start + 1}–${bounds.end + 1} 行，共 ${bounds.count} 行` : scope === "selection" ? "选区已失效，请重新选择整行范围或切换为全文。" : "通过行左侧选择栏选择整行范围。"}</div>
+        {(bounds || scope === "selection") && <div className="export-status" role="status">{bounds ? `第 ${bounds.start + 1}–${bounds.end + 1} 行，共 ${bounds.count} 行` : "选区已失效，请重新选择整行范围或切换为全文。"}</div>}
       </div>
       <div className="export-group">
         <label className="panel-field">
@@ -146,7 +146,7 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
           </button>
         </div>
 
-        <div className="export-status" style={{ whiteSpace: "pre-wrap" }}>{renpyStatus || " "}{scope === "all" && structureWarnings.map((issue) => <div key={issue.line}>第 {issue.line} 行：{issue.message}</div>)}</div>
+        {(renpyStatus || (scope === "all" && structureWarnings.length > 0)) && <div className="export-status" style={{ whiteSpace: "pre-wrap" }}>{renpyStatus}{scope === "all" && structureWarnings.map((issue) => <div key={issue.line}>第 {issue.line} 行：{issue.message}</div>)}</div>}
       </div>
 
       <div className="export-group">
@@ -177,7 +177,7 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
           </button>
         </div>
 
-        <div className="export-status">{pdfStatus || " "}</div>
+        {pdfStatus && <div className="export-status">{pdfStatus}</div>}
       </div>
     </div>
   )
