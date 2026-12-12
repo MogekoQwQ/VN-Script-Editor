@@ -16,7 +16,7 @@ const save = renderToStaticMarkup(<SavePanel readOnly projectTitle="readonly" st
   canRetrySave onRetrySave={noop} onProjectTitleChange={noop} onExportProjectFile={noop} onImportProjectFile={noop}
   onCreateBlankProject={noop} onResetToDefaultProject={noop} />)
 assert.ok(save.includes('disabled="" type="text"'))
-for (const label of ["新建项目", "导入项目", "重置为示例项目"]) assert.ok(save.includes(`disabled="">${label}</button>`))
+for (const label of ["新建项目", "导入项目", "重置示例"]) assert.ok(save.includes(`disabled="">${label}</button>`))
 assert.ok(!save.includes('disabled="">导出项目</button>'))
 assert.ok(!save.includes("重试本地保存"))
 assert.ok(!save.includes("最新修改尚未保存"), "readonly causes have their own notice, not a misleading retry instruction")

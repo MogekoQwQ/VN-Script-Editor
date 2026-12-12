@@ -60,4 +60,4 @@ assert.equal(restoreHistoryFrame(undone, captureHistoryFrame(merged)).characters
 const noop = () => {}
 const panel = renderToStaticMarkup(<SearchReplacePanel searchScope={{speaker:true,content:false}} searchQuery="" replaceValue="" matchCount={0} currentMatchIndex={-1} statusText="" onSearchScopeChange={noop} onSearchQueryChange={noop} onReplaceValueChange={noop} onPreviousMatch={noop} onNextMatch={noop} onReplaceCurrent={noop} onReplaceAll={noop} onFocusChange={noop} />)
 assert(panel.includes("完整匹配") && panel.includes("区分大小写"))
-assert(!panel.split('aria-label="匹配方式"')[1].split("</div>")[0].includes("checked"))
+assert(!panel.split('aria-label="匹配选项"')[1].split("</div>")[0].includes("checked"))

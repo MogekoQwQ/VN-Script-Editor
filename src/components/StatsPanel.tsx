@@ -40,9 +40,9 @@ function StatsRows({ stats, range = false }: { stats: ProjectStats; range?: bool
 export function StatsPanel({ stats, rangeStats, isRangeDragging }: StatsPanelProps) {
   return <PreferenceDetails className="stats-details" preference="statsExpanded" title="统计信息">
     <div className="writing-stats">
-      <div className="project-stats"><StatsRows stats={stats} /></div>
-      <div className="range-stats">
-        <div className="panel-hint">选区统计</div>
+      <div className="project-stats panel-group"><h3 className="panel-group-title">全文统计</h3><StatsRows stats={stats} /></div>
+      <div className="range-stats panel-group">
+        <h3 className="panel-group-title">选区统计</h3>
         {!isRangeDragging && rangeStats ? <StatsRows stats={rangeStats.stats} range /> : <div className="panel-hint">请选择范围</div>}
       </div>
     </div>

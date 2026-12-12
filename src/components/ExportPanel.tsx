@@ -119,14 +119,15 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
   return (
     <div className="export-panel">
       <div className="export-group">
+        <div className="panel-form-row"><span className="panel-field-label">导出范围</span>
         <div className="search-scope" role="group" aria-label="导出范围">
-          <span>导出范围</span>
           <label><input type="radio" name="export-scope" checked={scope === "all"} onChange={() => changeScope("all")} />全文</label>
           <label><input type="radio" name="export-scope" checked={scope === "selection"} disabled={!bounds} onChange={() => changeScope("selection")} />选区</label>
-        </div>
-        {(bounds || scope === "selection") && <div className="export-status" role="status">{bounds ? `第 ${bounds.start + 1}–${bounds.end + 1} 行，共 ${bounds.count} 行` : "选区已失效，请重新选择整行范围或切换为全文。"}</div>}
+        </div></div>
+        {scope === "selection" && <div className="export-status" role="status">{bounds ? `第 ${bounds.start + 1}–${bounds.end + 1} 行，共 ${bounds.count} 行` : "选区已失效，请重新选择整行范围或切换为全文。"}</div>}
       </div>
-      <div className="export-group">
+      <div className="export-group panel-group">
+        <h3 className="panel-group-title">Ren’Py 脚本</h3>
         <label className="panel-field">
           <span className="panel-field-label">{TEXT.headings}</span>
           <input
@@ -137,7 +138,7 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
           />
         </label>
 
-        <div className="panel-actions">
+        <div className="panel-actions panel-actions-equal">
           <button type="button" onClick={handleCopyRenpy} disabled={unavailable}>
             {TEXT.copyRenpy}
           </button>
@@ -149,7 +150,8 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
         {(renpyStatus || (scope === "all" && structureWarnings.length > 0)) && <div className="export-status" style={{ whiteSpace: "pre-wrap" }}>{renpyStatus}{scope === "all" && structureWarnings.map((issue) => <div key={issue.line}>第 {issue.line} 行：{issue.message}</div>)}</div>}
       </div>
 
-      <div className="export-group">
+      <div className="export-group panel-group">
+        <h3 className="panel-group-title">阅读稿</h3>
         <label className="panel-field">
           <span className="panel-field-label">{TEXT.includeHeadings}</span>
           <input
@@ -168,7 +170,7 @@ export function ExportPanel({ structure, project, onExportHeadingsChange, readOn
           />
         </label>
 
-        <div className="panel-actions">
+        <div className="panel-actions panel-actions-equal">
           <button type="button" onClick={handleOpenPdfPreview} disabled={unavailable}>
             {TEXT.openPdf}
           </button>

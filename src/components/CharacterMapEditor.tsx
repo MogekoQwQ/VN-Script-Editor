@@ -45,7 +45,6 @@ const LABELS = {
   name: "显示名",
   exportId: "导出 ID",
   color: "颜色",
-  order: "顺序",
   empty: "当前正文里还没有角色说话人。",
   drag: "拖拽调整顺序"
 }
@@ -116,6 +115,17 @@ function CharacterRow({
       onDragOver={(event) => onDragOver(displayName, event)}
       onDrop={(event) => onDrop(displayName, event)}
     >
+      <button
+        type="button"
+        className="character-drag-handle"
+        title={LABELS.drag}
+        tabIndex={-1}
+        draggable
+        onDragStart={(event) => onDragStart(displayName, event)}
+        onDragEnd={onDragEnd}
+      >
+        ⋮⋮
+      </button>
       <input
         type="text"
         value={nameDraft}
@@ -151,17 +161,6 @@ function CharacterRow({
         onChange={(color) => onUpdateCharacter(displayName, { color }, "commit")}
       />
 
-      <button
-        type="button"
-        className="character-drag-handle"
-        title={LABELS.drag}
-        tabIndex={-1}
-        draggable
-        onDragStart={(event) => onDragStart(displayName, event)}
-        onDragEnd={onDragEnd}
-      >
-        ⋮⋮
-      </button>
       {statistics ? <span className="character-stats">
         <span className="character-stat-item"><span className="character-stat-number">{statistics.lines}</span>行</span>{" "}
         <span className="character-stat-item"><span className="character-stat-number">{statistics.chars}</span>字</span>
@@ -239,10 +238,10 @@ export function CharacterMapEditor({
     <div className="character-map">
       <label className="panel-field character-statistics-toggle"><span className="panel-field-label">显示统计</span><input type="checkbox" checked={showStatistics} onChange={(event) => onShowStatisticsChange(event.target.checked)} /></label>
       <div className="character-map-header">
+        <span aria-hidden="true" />
         <span>{LABELS.name}</span>
         <span>{LABELS.exportId}</span>
         <span>{LABELS.color}</span>
-        <span>{LABELS.order}</span>
       </div>
 
       {activeSpeakers.length === 0 ? (

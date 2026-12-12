@@ -101,16 +101,17 @@ export function SearchReplacePanel({
         onFocusChange(false)
       }}
     >
+      <div className="panel-form-row"><span className="panel-field-label">查找范围</span>
       <div className="search-scope" role="group" aria-label="查找范围">
-        <span>查找范围</span>
         <label><input type="checkbox" checked={searchScope.speaker} onChange={(event) => onSearchScopeChange({ ...searchScope, speaker: event.target.checked })} />说话人</label>
         <label><input type="checkbox" checked={searchScope.content} onChange={(event) => onSearchScopeChange({ ...searchScope, content: event.target.checked })} />内容</label>
-      </div>
-      <div className="search-scope" role="group" aria-label="匹配方式">
+      </div></div>
+      <div className="panel-form-row"><span className="panel-field-label">匹配选项</span>
+      <div className="search-scope" role="group" aria-label="匹配选项">
         <label><input type="checkbox" checked={searchOptions.fullMatch} onChange={event => onSearchOptionsChange?.({ ...searchOptions, fullMatch: event.target.checked })} />完整匹配</label>
         <label><input type="checkbox" checked={searchOptions.caseSensitive} onChange={event => onSearchOptionsChange?.({ ...searchOptions, caseSensitive: event.target.checked })} />区分大小写</label>
-      </div>
-      <div className="panel-field search-input-row">
+      </div></div>
+      <div className="panel-field search-input-row panel-form-row">
         <span className="panel-field-label">{TEXT.find}</span>
         <input
           ref={searchInputRef}
@@ -122,7 +123,7 @@ export function SearchReplacePanel({
         />
       </div>
 
-      <div className="panel-actions search-actions">
+      <div className="panel-actions search-actions panel-content-column">
         <button type="button" onClick={onPreviousMatch} disabled={!hasMatches}>
           {TEXT.previous}
         </button>
@@ -132,7 +133,7 @@ export function SearchReplacePanel({
         <span className="search-match-count">{counterText}</span>
       </div>
 
-      <div className="panel-field search-input-row">
+      <div className="panel-field search-input-row panel-form-row">
         <span className="panel-field-label">{TEXT.replace}</span>
         <input
           type="text"
@@ -143,7 +144,7 @@ export function SearchReplacePanel({
         />
       </div>
 
-      <div className="panel-actions search-actions">
+      <div className="panel-actions panel-actions-equal panel-content-column">
         <button type="button" onClick={onReplaceCurrent} disabled={readOnly || !canReplace}>
           {TEXT.replaceCurrent}
         </button>
@@ -152,7 +153,7 @@ export function SearchReplacePanel({
         </button>
       </div>
 
-      <div className="export-status">{statusText || " "}</div>
+      {statusText && <div className="export-status">{statusText}</div>}
     </div>
   )
 }

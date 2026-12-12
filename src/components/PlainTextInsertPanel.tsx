@@ -9,6 +9,7 @@ import {
 } from "../utils/importPlainText"
 import { loadEditorUiState } from "../utils/editorUiStorage"
 import { useEditorUiCache } from "../hooks/useEditorUiCache"
+import { InfoTooltip } from "./InfoTooltip"
 import { PreferenceDetails } from "./PreferenceDetails"
 
 export type PlainTextInsertPayload = { lines: ScriptLine[]; characterIdHints: Record<string, string> }
@@ -20,8 +21,8 @@ type PlainTextInsertPanelProps = {
 
 const TEXT = {
   speakerMatch: "\u8BF4\u8BDD\u4EBA\u5339\u914D",
-  chineseColon: "\u4E2D\u6587\u5192\u53F7\uFF1AA\uFF1AB",
-  renpy: "Ren\u2019Py\uFF1AA \"B\" / \"A\" \"B\" / \"B\"",
+  chineseColon: "中文冒号",
+  renpy: "Ren’Py",
   noMatch: "\u4E0D\u5339\u914D",
   hashMatch: "# \u5339\u914D",
   markdownHeading: "Markdown \u6807\u9898",
@@ -92,7 +93,7 @@ function PlainTextInsertContent({ onInsert, draft }: PlainTextInsertPanelProps &
   }
 
   return <div className="plain-text-insert-panel">
-    {provisional.speakerCandidates.length > 0 ? <fieldset className="plain-text-insert-options"><legend>{TEXT.speakerConfirmation}</legend>
+    {provisional.speakerCandidates.length > 0 ? <fieldset className="plain-text-insert-options panel-group"><legend className="panel-group-title">{TEXT.speakerConfirmation}</legend>
       {provisional.speakerCandidates.map((candidate) => <label key={candidate.speaker} className="plain-text-insert-check"><input type="checkbox" checked={!excludedSpeakers.has(candidate.speaker)} onChange={(event) => toggleExcluded(candidate.speaker, event.target.checked)} /><span>{`${candidate.speaker}\uFF08${candidate.count} \u884C\uFF09`}</span></label>)}
     </fieldset> : null}
     <div className="plain-text-insert-preview">
@@ -105,13 +106,16 @@ function PlainTextInsertContent({ onInsert, draft }: PlainTextInsertPanelProps &
     <div className="plain-text-insert-status panel-hint" role="status">{statusText || (result.lines.length === 0 ? TEXT.empty : "")}</div>
     <PreferenceDetails className="plain-text-match-settings" preference="plainTextSettingsExpanded" title="匹配设置">
       <div className="plain-text-match-body">
-        <fieldset className="plain-text-insert-options"><legend>{TEXT.speakerMatch}</legend>
-          {speakerOptions.map(([value, label]) => <label key={value} className="plain-text-insert-check"><input type="radio" name="speaker-match" checked={options.speakerMatch === value} onChange={() => setOptions((current) => ({ ...current, speakerMatch: value }))} /><span>{label}</span></label>)}
+        <fieldset className="plain-text-insert-options panel-group"><legend className="panel-group-title">{TEXT.speakerMatch}</legend>
+          {speakerOptions.map(([value, label]) => <div key={value} className="plain-text-option">
+            <label className="plain-text-insert-check"><input type="radio" name="speaker-match" checked={options.speakerMatch === value} onChange={() => setOptions((current) => ({ ...current, speakerMatch: value }))} /><span>{label}</span></label>
+            {value !== "none" && <InfoTooltip label={`${label}格式示例`} text={value === "chinese-colon" ? "格式示例：A：B（说话人：正文）" : '格式示例：A "B" / "A" "B" / "B"。分别表示角色台词、带引号的角色名台词和旁白。'} />}
+          </div>)}
         </fieldset>
-        <fieldset className="plain-text-insert-options"><legend>{TEXT.hashMatch}</legend>
+        <fieldset className="plain-text-insert-options panel-group"><legend className="panel-group-title">{TEXT.hashMatch}</legend>
           {hashOptions.map(([value, label]) => <label key={value} className="plain-text-insert-check"><input type="radio" name="hash-match" checked={options.hashMatch === value} onChange={() => setOptions((current) => ({ ...current, hashMatch: value }))} /><span>{label}</span></label>)}
         </fieldset>
-        <fieldset className="plain-text-insert-options"><legend>{TEXT.extraOptions}</legend>
+        <fieldset className="plain-text-insert-options panel-group"><legend className="panel-group-title">{TEXT.extraOptions}</legend>
           <label className="plain-text-insert-check"><input type="checkbox" checked={options.skipEmptyLines} onChange={(event) => setOptions((current) => ({ ...current, skipEmptyLines: event.target.checked }))} /><span>{TEXT.skipEmptyLines}</span></label>
           <label className="plain-text-insert-check"><input type="checkbox" checked={options.trimLines} onChange={(event) => setOptions((current) => ({ ...current, trimLines: event.target.checked }))} /><span>{TEXT.trimLines}</span></label>
         </fieldset>

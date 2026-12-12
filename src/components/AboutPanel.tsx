@@ -1,29 +1,19 @@
 import { APP_NAME, APP_VERSION } from "../constants/app"
 
-const LINES = [
-  "这是一个面向视觉小说写作的本地文本编辑器。",
-  "当前版本没有后端服务，脚本文本不会上传。",
-  "默认数据保存在当前浏览器本地。",
-  "重要项目请定期导出项目文件备份。",
-  "Ren'Py 导出是脚本片段，不等于完整 Ren'Py 工程。",
-  "PDF 导出通过浏览器打印功能保存为 PDF。"
-]
+const REPOSITORY_URL = "https://github.com/MogekoQwQ/VN-Script-Editor"
 
 export function AboutPanel() {
-  return (
-    <div className="about-panel">
-      <div className="about-panel-title">
-        <strong>{APP_NAME}</strong>
-        <span>{APP_VERSION}</span>
-      </div>
-
-      <div className="about-panel-list">
-        {LINES.map((line) => (
-          <p key={line} className="panel-hint">
-            {line}
-          </p>
-        ))}
-      </div>
+  return <div className="about-panel">
+    <div className="about-panel-title"><strong>{APP_NAME}</strong><span>v{APP_VERSION}</span></div>
+    <p className="panel-hint">面向视觉小说及文字冒险创作的剧本编辑器。</p>
+    <div className="stats-list">
+      <div className="stats-row"><span>开发者</span><span>Mogeko</span></div>
+      <div className="stats-row"><span>开源许可</span><a href={`${REPOSITORY_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer">MIT License</a></div>
     </div>
-  )
+    <nav className="about-links" aria-label="项目链接">
+      <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub 仓库</a><span aria-hidden="true">·</span>
+      <a href={`${REPOSITORY_URL}/blob/main/README.md`} target="_blank" rel="noreferrer">使用说明</a><span aria-hidden="true">·</span>
+      <a href={`${REPOSITORY_URL}/issues`} target="_blank" rel="noreferrer">问题反馈</a>
+    </nav>
+  </div>
 }

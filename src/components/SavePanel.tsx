@@ -22,7 +22,7 @@ const TEXT = {
   export: "导出项目",
   import: "导入项目",
   blank: "新建项目",
-  reset: "重置为示例项目"
+  reset: "重置示例"
 }
 
 export function SavePanel({
@@ -68,8 +68,8 @@ export function SavePanel({
       {saveNotice}
       {!readOnly && canRetrySave && <AutosaveFailureNotice />}
       {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
-      <div className="panel-actions">
-        {!readOnly && canRetrySave && <button type="button" onClick={onRetrySave}>重试本地保存</button>}
+      {!readOnly && canRetrySave && <div className="panel-actions"><button type="button" onClick={onRetrySave}>重试本地保存</button></div>}
+      <div className="panel-actions panel-actions-equal">
         <button type="button" onClick={onExportProjectFile}>
           {TEXT.export}
         </button>
