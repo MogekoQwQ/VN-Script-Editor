@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react"
 import type { LocalProjectLoadResult } from "../utils/projectStorage"
 
 type Props = {
-  permissionControls?: ReactNode
+  saveNotice?: ReactNode
   readOnly?: boolean
   recovery: Extract<LocalProjectLoadResult, { kind: "invalid" | "unavailable" }>
   statusText: string
@@ -12,12 +12,12 @@ type Props = {
   onImport: (file: File) => Promise<void>
 }
 
-export function RecoveryPanel({ permissionControls, recovery, statusText, onBackup, onCreate, onReset, onImport, readOnly = false }: Props) {
+export function RecoveryPanel({ saveNotice, recovery, statusText, onBackup, onCreate, onReset, onImport, readOnly = false }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   return <main className="recovery-shell">
     <section className="panel recovery-panel" aria-labelledby="recovery-title">
       <h1 id="recovery-title">本地项目恢复失败</h1>
-      {permissionControls}
+      {saveNotice}
       <p>{recovery.kind === "unavailable"
         ? "无法读取浏览器本地存储。当前已暂停项目写入，请检查浏览器存储权限后重试。"
         : "本地数据已保留，但无法恢复为当前支持的项目。已暂停编辑和自动保存，请先下载原始数据备份。"}</p>

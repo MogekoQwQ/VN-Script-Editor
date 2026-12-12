@@ -67,7 +67,8 @@ export function createSingleWriter(options: {
     conflict() { revoke("conflict") },
     release() { revoke("readonly") },
     pause(clean: boolean) { revoke(state === "conflict" || !clean ? "conflict" : "paused") },
-    resume() { if (state === "paused") acquire() }
+    // Ordinary readonly viewers can retry on return; conflicts retain unsaved memory.
+    resume() { if (state === "paused" || state === "readonly") acquire() }
   }
 }
 
@@ -79,7 +80,9 @@ export function bindSingleWriterLifecycle(
 ) {
   const pause = () => writer.pause(writer.canWrite ? options.beforePause() : true)
   const resume = () => writer.resume()
-  const check = () => { if (page.visibilityState === "visible") options.checkExternal() }
+  const check = () => {
+    if (page.visibilityState === "visible") { options.checkExternal(); writer.resume() }
+  }
   const storage = (event: Event) => {
     const change = event as StorageEvent
     // sessionStorage/UI preference events do not affect the project lease.

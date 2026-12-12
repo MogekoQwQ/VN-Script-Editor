@@ -42,12 +42,8 @@
 .workspace-main { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
 .workspace-main > .app-shell { --layout-padding: var(--workspace-padding); height: 100%; padding: 0; }
 .workspace-main > .recovery-shell { min-height: 100%; }
-.writer-access-controls { display: flex; flex-direction: column; min-width: 0; gap: 6px; }
-.writer-access-controls .panel-hint { margin: 0; }
-.permission-action { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .info-tooltip-trigger,
-.right-panel .info-tooltip-trigger,
-.recovery-panel .info-tooltip-trigger { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; min-height: 16px; padding: 0; border: 1px solid #94a3b8; border-radius: 50%; background: transparent; color: #64748b; font: 11px/1 sans-serif; }
+.right-panel .info-tooltip-trigger { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; min-height: 16px; padding: 0; border: 1px solid #94a3b8; border-radius: 50%; background: transparent; color: #64748b; font: 11px/1 sans-serif; }
 .info-tooltip-trigger:hover { background: #f1f5f9; }
 .info-tooltip-trigger:focus-visible { outline: 2px solid #64748b; outline-offset: 2px; }
 .info-tooltip-content { position: fixed; z-index: 80; max-width: min(260px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; background: #f8fafc; color: #334155; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; box-shadow: 0 2px 8px #0001; }

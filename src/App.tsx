@@ -3,7 +3,7 @@ import { APP_NAME, APP_VERSION } from "./constants/app"
 import { Editor, type FocusField, type FocusRequest, type ScrollRequest } from "./components/Editor"
 import { Outline } from "./components/Outline"
 import { RecoveryPanel } from "./components/RecoveryPanel"
-import { WriterAccessNotice, getSaveAttention } from "./components/WriterAccessNotice"
+import { WriterAccessNotice, getSaveAttention, writerSaveStatusText } from "./components/WriterAccessNotice"
 import { createSingleWriter, bindSingleWriterLifecycle, type WriterState } from "./utils/singleWriter"
 import { createAutosave, autosaveStatusText, bindAutosaveLifecycle, type AutosaveStatus } from "./utils/autosave"
 import { createProjectSaveSnapshot, stampProjectMeta } from "./utils/projectSaveSnapshot"
@@ -1228,21 +1228,11 @@ export default function App() {
     }
   }, [project.lines, searchMatches.length])
 
-  const accessNotice = <WriterAccessNotice state={writerState} externalChanged={externalChanged}
-    onAcquire={() => {
-      if (writer.state === "conflict" && !window.confirm("重新读取会替换当前窗口内容。未保存内容请先导出备份。确定读取最新保存并申请编辑权吗？")) return
-      writer.acquire()
-    }}
-    onReload={() => {
-      if (writer.state === "conflict" && !window.confirm("重新读取会丢弃当前窗口尚未保存的内容。请先导出备份。确定继续吗？")) return
-      window.location.reload()
-    }}
-    onRelease={() => { if (storage.blocked || autosave.flush()) writer.release() }}
-    onExport={handleExportProjectFile} />
+  const saveNotice = <WriterAccessNotice state={writerState} externalChanged={externalChanged} />
 
   const saveAttention = getSaveAttention(writerState, externalChanged, saveState.hasFailure)
 
-  if (recovery) return <div className="workspace-shell"><div className="workspace-main"><RecoveryPanel permissionControls={accessNotice} readOnly={!writer.canWrite} recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
+  if (recovery) return <div className="workspace-shell"><div className="workspace-main"><RecoveryPanel saveNotice={saveNotice} readOnly={!writer.canWrite} recovery={recovery} statusText={operationStatusText || "项目写入已暂停，原始本地数据未被替换。"}
     onBackup={() => {
       if (recovery.kind !== "invalid") return
       const started = downloadRecoveryBackup(recovery.raw)
@@ -1311,7 +1301,7 @@ export default function App() {
       />
 
       <RightPanel
-        permissionControls={accessNotice}
+        saveNotice={saveNotice}
         saveAttention={saveAttention}
         structure={scriptStructure}
         exportSelection={hasExplicitLineSelection ? lineRangeSelection : null}
@@ -1337,7 +1327,7 @@ export default function App() {
         activeSpeakers={orderedActiveSpeakers}
         characters={project.characters}
         typewriterMode={typewriterMode}
-        saveStatusText={writer.canWrite ? autosaveStatusText(saveState) : "只读，自动保存已暂停"}
+        saveStatusText={writer.canWrite ? autosaveStatusText(saveState) : writerSaveStatusText(writerState)}
         operationStatusText={operationStatusText}
         canRetrySave={saveState.hasFailure}
         onRetrySave={() => autosave.flush()}

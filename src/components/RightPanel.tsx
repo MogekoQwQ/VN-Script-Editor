@@ -19,7 +19,7 @@ import { useEditorUiCache } from "../hooks/useEditorUiCache"
 import type { ExportScope, ExportSource } from "../utils/exportRange"
 
 type RightPanelProps = {
-  permissionControls: ReactNode
+  saveNotice: ReactNode
   saveAttention: SaveAttention | null
   exportSelection: ExportSource["selection"]
   exportIndexById: ExportSource["indexById"]
@@ -118,7 +118,7 @@ function Section({ title, open, onToggle, children, attention }: SectionProps) {
 }
 
 export function RightPanel({
-  permissionControls,
+  saveNotice,
   saveAttention,
   exportSelection,
   exportIndexById,
@@ -202,7 +202,7 @@ export function RightPanel({
       <div id="sidebar-content" className="sidebar-contents" hidden={isCollapsed}>
       <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")} attention={saveAttention}>
         <SavePanel readOnly={readOnly}
-          permissionControls={permissionControls}
+          saveNotice={saveNotice}
           projectTitle={project.title}
           statusText={saveStatusText}
           operationStatusText={operationStatusText}

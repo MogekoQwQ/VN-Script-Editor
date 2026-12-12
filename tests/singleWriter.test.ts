@@ -123,6 +123,32 @@ async function main() {
   host.dispatchEvent(new Event("pageshow")); host.dispatchEvent(new Event("focus"))
   assert.equal(lifecycleWriter.canWrite, false)
   assert.equal(newLocks.held, false)
+
+  // Closing the owner needs no permission-management UI. Returning to an ordinary
+  // readonly viewer retries once, adopts latest data, and never revives conflicts.
+  const returnLocks = new Locks()
+  let latest = "before owner save", adopted = ""
+  const owner = createSingleWriter({ getLocks: () => returnLocks.api, onState() {}, onAcquired() {} })
+  const viewer = createSingleWriter({ getLocks: () => returnLocks.api, onState() {}, onAcquired() { adopted = latest } })
+  const viewPage = Object.assign(new EventTarget(), { visibilityState: "visible" })
+  const viewHost = new EventTarget()
+  owner.start()
+  const closeViewer = bindSingleWriterLifecycle(viewer, { beforePause: () => true, checkExternal() {} }, viewPage as unknown as Document, viewHost as unknown as Window)
+  await tick()
+  assert.equal(viewer.state, "readonly")
+  viewHost.dispatchEvent(new Event("focus")); await tick()
+  assert.equal(viewer.state, "readonly", "returning cannot steal an active owner's lock")
+  latest = "owner's latest saved text"
+  owner.stop(); await tick()
+  viewPage.visibilityState = "hidden"; viewPage.dispatchEvent(new Event("visibilitychange")); await tick()
+  assert.equal(viewer.state, "readonly", "hidden viewers do not attempt acquisition")
+  viewPage.visibilityState = "visible"; viewPage.dispatchEvent(new Event("visibilitychange")); await tick()
+  assert.equal(viewer.state, "writer")
+  assert.equal(adopted, latest, "latest data is adopted before enabling edits")
+  viewer.conflict(); await tick()
+  viewHost.dispatchEvent(new Event("focus")); viewHost.dispatchEvent(new Event("pageshow")); await tick()
+  assert.equal(viewer.state, "conflict", "returning must never discard a conflicting unsaved copy")
+  closeViewer(); await tick()
   delete (globalThis as { localStorage?: unknown }).localStorage
   console.log("Single-writer lease, fresh adoption, external-write guard and lifecycle tests passed")
 }

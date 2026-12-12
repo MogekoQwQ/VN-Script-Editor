@@ -2,7 +2,7 @@ import { useRef, type ChangeEvent, type ReactNode } from "react"
 import { AutosaveFailureNotice } from "./AutosaveFailureNotice"
 
 type SavePanelProps = {
-  permissionControls?: ReactNode
+  saveNotice?: ReactNode
   readOnly?: boolean
   projectTitle: string
   statusText: string
@@ -26,7 +26,7 @@ const TEXT = {
 }
 
 export function SavePanel({
-  permissionControls,
+  saveNotice,
   readOnly = false,
   projectTitle,
   statusText,
@@ -65,7 +65,8 @@ export function SavePanel({
         </div>
       </div>
 
-      {canRetrySave && <AutosaveFailureNotice />}
+      {saveNotice}
+      {!readOnly && canRetrySave && <AutosaveFailureNotice />}
       {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
       <div className="panel-actions">
         {!readOnly && canRetrySave && <button type="button" onClick={onRetrySave}>重试本地保存</button>}
@@ -83,7 +84,6 @@ export function SavePanel({
         </button>
       </div>
 
-      {permissionControls}
       <input
         ref={fileInputRef}
         className="panel-file-input"
