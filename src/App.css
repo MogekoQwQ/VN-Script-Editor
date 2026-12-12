@@ -37,17 +37,11 @@
 
 .save-status-label { flex-shrink: 0; white-space: nowrap; }
 .readonly-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
-/* Status has a permanent, separate row so notices never cover or resize the editor. */
-.workspace-shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; }
+/* The shared inset is layout whitespace only. */
+.workspace-shell { --workspace-padding: clamp(16px, 1.2vw, 18px); position: relative; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; padding: var(--workspace-padding); }
 .workspace-main { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
-.workspace-main > .app-shell { height: 100%; }
+.workspace-main > .app-shell { --layout-padding: var(--workspace-padding); height: 100%; padding: 0; }
 .workspace-main > .recovery-shell { min-height: 100%; }
-.workspace-status-bar { flex: 0 0 36px; min-width: 0; height: 36px; }
-.workspace-notice { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 12px; border-top: 1px solid #cbd5e1; font-size: 12px; }
-.workspace-notice.is-info { color: #334155; background: #f1f5f9; }
-.workspace-notice.is-error { color: #78350f; background: #fff7ed; border-color: #d97706; }
-.workspace-notice > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.workspace-notice button { flex-shrink: 0; min-height: 24px; padding: 0 8px; border: 1px solid rgba(0,0,0,.12); border-radius: 999px; background: #fff; color: #334155; font-size: 12px; }
 .writer-access-controls { display: flex; flex-direction: column; min-width: 0; gap: 6px; }
 .writer-access-controls .panel-hint { margin: 0; }
 .permission-action { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
@@ -1400,3 +1394,17 @@ code {
 }
 
 .character-rename-error { grid-column: 1 / -1; margin: 0; color: #a33; font-size: 12px; overflow-wrap: anywhere; }
+
+/* Status belongs to its panel or collapsed entry, never to workspace margins. */
+.panel-section-heading { display: flex; align-items: center; min-width: 0; }
+.panel-section-heading > .panel-section-header { flex: 1; min-width: 0; }
+.panel-section-heading.has-attention > .panel-section-header { flex: 0 1 auto; width: auto; padding-right: 6px; }
+.panel-section-heading > .save-attention { margin-right: 14px; }
+.right-panel .save-attention, .save-attention-symbol { flex-shrink: 0; color: #475569; font-size: 11px; font-weight: 700; }
+.right-panel .save-attention.is-error, .save-attention-symbol.is-error, .save-error-text { color: #92400e; }
+.right-panel .save-attention.is-error { border-color: #d97706; background: #fff7ed; }
+.save-attention-symbol { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; line-height: 1; }
+@media (max-width: 640px) {
+  .panel-sidebar.is-collapsed { padding: 0; }
+  .panel-sidebar.is-collapsed .panel-collapse-header { height: 30px; padding: 0; }
+}

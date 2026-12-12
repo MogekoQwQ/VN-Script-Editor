@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent, type ReactNode } from "react"
+import { AutosaveFailureNotice } from "./AutosaveFailureNotice"
 
 type SavePanelProps = {
   permissionControls?: ReactNode
@@ -64,6 +65,7 @@ export function SavePanel({
         </div>
       </div>
 
+      {canRetrySave && <AutosaveFailureNotice />}
       {operationStatusText && <p className="panel-hint save-operation-text" role="status">{operationStatusText}</p>}
       <div className="panel-actions">
         {!readOnly && canRetrySave && <button type="button" onClick={onRetrySave}>重试本地保存</button>}

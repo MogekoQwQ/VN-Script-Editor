@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
 import { SavePanel } from "../src/components/SavePanel"
-import { WriterAccessNotice, WriterStatusNotice } from "../src/components/WriterAccessNotice"
+import { WriterAccessNotice, getSaveAttention, SaveAttentionIndicator } from "../src/components/WriterAccessNotice"
 import { tooltipPosition } from "../src/components/InfoTooltip"
 import type { WriterState } from "../src/utils/singleWriter"
 
@@ -18,17 +18,20 @@ for (const state of ["writer", "readonly", "checking", "conflict", "paused", "un
     assert(html.includes("保存并释放编辑权") && !html.includes("重新读取并申请编辑权"))
     assert(html.includes('class="info-tooltip-trigger"') && html.includes('aria-label="关于保存并释放编辑权"'))
     assert(!html.includes('role="tooltip"'), "hidden tooltip does not occupy normal layout")
-    assert.equal(renderToStaticMarkup(<WriterStatusNotice state={state} externalChanged={false} onShowSave={noop} />), "")
+    assert.equal(renderToStaticMarkup(<SaveAttentionIndicator attention={getSaveAttention(state, false, false)} />), "")
   } else {
     assert(html.includes("重新读取并申请编辑权") && !html.includes("关于保存并释放编辑权"))
-    const notice = renderToStaticMarkup(<WriterStatusNotice state={state} externalChanged={false} onShowSave={noop} />)
-    assert(notice.includes("查看保存") && notice.includes('workspace-notice'))
-    if (state === "conflict" || state === "unavailable") assert(notice.includes('role="alert"'))
+    const notice = renderToStaticMarkup(<SaveAttentionIndicator attention={getSaveAttention(state, false, false)} />)
+    if (state === "checking") assert.equal(notice, "")
+    else assert(notice.includes('save-attention') && notice.includes('aria-label='))
+    if (state === "conflict" || state === "unavailable") assert(notice.includes('is-error'))
   }
   if (state === "conflict") assert(html.includes("导出当前窗口备份"))
   if (state === "checking") assert(html.includes('disabled="">重新读取并申请编辑权'))
 }
-assert(renderToStaticMarkup(<WriterStatusNotice state="readonly" externalChanged onShowSave={noop} />).includes("旧版本"))
+assert(getSaveAttention("readonly", true, false)?.text.includes("旧版本"))
+assert.equal(getSaveAttention("writer", false, true)?.severity, "error")
+assert(getSaveAttention("conflict", true, true)?.text.includes("写入冲突"))
 for (const anchor of [{left: 300, top: 200, bottom: 216}, {left: 310, top: 0, bottom: 16}, {left: 0, top: 470, bottom: 486}]) {
   const pos = tooltipPosition(anchor, { width: 260, height: 80 }, { width: 320, height: 500 })
   assert(pos.left >= 8 && pos.left + 260 <= 312)
@@ -36,7 +39,10 @@ for (const anchor of [{left: 300, top: 200, bottom: 216}, {left: 310, top: 0, bo
 }
 const css = readFileSync("src/App.css", "utf8")
 assert(!css.includes(".writer-access-notice") && !css.includes(".autosave-failure-notice"))
-assert(css.includes('.workspace-status-bar { flex: 0 0 36px;'), "status row size does not depend on notices")
+assert(css.includes('padding: var(--workspace-padding);'), "one outer container owns all workspace insets")
+assert(css.includes('height: 100%; padding: 0;'), "nested panel grid does not duplicate outer padding")
+assert(!css.includes(".workspace-status-bar") && !css.includes(".workspace-notice"), "no status UI or reserved row may occupy workspace margins")
+assert(!css.includes('flex: 0 0 36px'), "normal workspace must not reserve an empty status row")
 const app = readFileSync("src/App.tsx", "utf8")
-assert(app.includes('setSaveFocusRequest(0)'), "new project must not inherit an old panel focus request")
+assert(!app.includes("<footer") && !app.includes("saveFocusRequest"), "no independent status region or obsolete focus request")
 console.log("Permission placement, state actions, persistent alerts and viewport-bounded tooltip geometry passed")

@@ -1,5 +1,7 @@
 import type { ScriptStructure } from "../utils/scriptStructure"
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
+import { useLayoutEffect, useState, type ReactNode, type Ref } from "react"
+import { InfoTooltip } from "./InfoTooltip"
+import { SaveAttentionIndicator, type SaveAttention } from "./WriterAccessNotice"
 import type { CharacterMap, CharacterProfile, VNProject } from "../types"
 import { AboutPanel } from "./AboutPanel"
 import { CharacterMapEditor } from "./CharacterMapEditor"
@@ -18,7 +20,7 @@ import type { ExportScope, ExportSource } from "../utils/exportRange"
 
 type RightPanelProps = {
   permissionControls: ReactNode
-  saveFocusRequest: number
+  saveAttention: SaveAttention | null
   exportSelection: ExportSource["selection"]
   exportIndexById: ExportSource["indexById"]
   getExportSource: () => ExportSource
@@ -79,7 +81,7 @@ type RightPanelProps = {
 type SectionKey = SidebarSectionKey
 
 type SectionProps = {
-  headerRef?: Ref<HTMLButtonElement>
+  attention?: SaveAttention | null
   title: string
   open: boolean
   onToggle: () => void
@@ -99,13 +101,16 @@ const LABELS = {
   editorFontSize: "文字大小"
 }
 
-function Section({ title, open, onToggle, children, headerRef }: SectionProps) {
+function Section({ title, open, onToggle, children, attention }: SectionProps) {
   return (
     <section className="panel-section">
-      <button ref={headerRef} type="button" className="panel-section-header" aria-expanded={open} onClick={onToggle}>
+      <div className={`panel-section-heading ${attention ? "has-attention" : ""}`}>
+      <button type="button" className="panel-section-header" aria-expanded={open} onClick={onToggle}>
         <span className="panel-section-caret" aria-hidden="true" />
         <span>{title}</span>
       </button>
+      <SaveAttentionIndicator attention={attention ?? null} />
+      </div>
 
       {open ? <div className="panel-section-body">{children}</div> : null}
     </section>
@@ -114,7 +119,7 @@ function Section({ title, open, onToggle, children, headerRef }: SectionProps) {
 
 export function RightPanel({
   permissionControls,
-  saveFocusRequest,
+  saveAttention,
   exportSelection,
   exportIndexById,
   getExportSource,
@@ -170,13 +175,8 @@ export function RightPanel({
   const [showCharacterStatistics, setShowCharacterStatistics] = useState(() => loadEditorUiState().showCharacterStatistics)
   const plainTextDraft = usePlainTextInsertDraft()
   const [exportScope, setExportScope] = useState<ExportScope>("all")
-  const saveHeader = useRef<HTMLButtonElement>(null)
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>(() => loadEditorUiState().sidebarSections)
   useEditorUiCache({ sidebarSections: openSections, showCharacterStatistics })
-
-  useLayoutEffect(() => {
-    if (saveFocusRequest > 0) { setOpenSections(sections => ({ ...sections, save: true })); saveHeader.current?.focus() }
-  }, [saveFocusRequest])
 
   useLayoutEffect(() => {
     if (searchFocusRequest > 0) setOpenSections((sections) => ({ ...sections, search: true }))
@@ -192,13 +192,15 @@ export function RightPanel({
   return (
     <aside className={`panel panel-sidebar right-panel ${isCollapsed ? "is-collapsed" : ""}`}>
       <div className="panel-header panel-collapse-header">
-        <button type="button" className="panel-collapse-toggle" aria-label={isCollapsed ? "展开右侧面板" : "收起右侧面板"} aria-expanded={!isCollapsed} aria-controls="sidebar-content" onClick={onToggleCollapsed}>
+        <InfoTooltip label={isCollapsed ? "展开右侧面板" : "收起右侧面板"} text={isCollapsed ? saveAttention?.text : undefined}
+          buttonProps={{ className: "panel-collapse-toggle", "aria-expanded": !isCollapsed, "aria-controls": "sidebar-content", onClick: onToggleCollapsed }}>
           <span className="collapse-arrow-side" aria-hidden="true">{isCollapsed ? "‹" : "›"}</span><span className="collapse-arrow-top" aria-hidden="true">{isCollapsed ? "▾" : "▴"}</span><span className="panel-restore-label">工具</span>
-        </button>
+          {isCollapsed && saveAttention && <span className={`save-attention-symbol is-${saveAttention.severity}`} role="status" aria-label={saveAttention.text}>!</span>}
+        </InfoTooltip>
         <h2>工具</h2>
       </div>
       <div id="sidebar-content" className="sidebar-contents" hidden={isCollapsed}>
-      <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")} headerRef={saveHeader}>
+      <Section title={LABELS.save} open={openSections.save} onToggle={() => toggleSection("save")} attention={saveAttention}>
         <SavePanel readOnly={readOnly}
           permissionControls={permissionControls}
           projectTitle={project.title}

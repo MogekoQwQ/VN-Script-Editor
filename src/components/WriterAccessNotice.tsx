@@ -35,14 +35,19 @@ export function WriterAccessNotice({ state, externalChanged, onAcquire, onReload
   </div>
 }
 
-export function WriterStatusNotice({ state, externalChanged, onShowSave }: { state: WriterState; externalChanged: boolean; onShowSave?: () => void }) {
-  if (state === "writer" && !externalChanged) return null
-  const text = state === "conflict" ? "写入冲突：编辑与保存已暂停，请先备份当前窗口。"
-    : state === "unavailable" ? "编辑权限不可用，当前只读。"
-    : state === "checking" ? "正在确认编辑权限。"
-    : externalChanged ? "本地保存已更新，当前窗口只读且仍显示旧版本。"
+export type SaveAttention = { text: string; severity: "info" | "error" }
+
+export function getSaveAttention(state: WriterState, externalChanged: boolean, hasFailure: boolean): SaveAttention | null {
+  if (state === "writer" && hasFailure) return { text: "本地保存失败，最新修改尚未保存。请在保存面板重试或导出备份。", severity: "error" }
+  if ((state === "writer" && !externalChanged) || state === "checking") return null
+  const text = state === "conflict" ? "写入冲突：编辑与保存已暂停，请在保存面板备份当前窗口。"
+    : state === "unavailable" ? "编辑权限不可用，当前只读。请在保存面板查看详情。"
+    : externalChanged ? "本地保存已更新，当前窗口仍显示旧版本。请在保存面板重新读取。"
     : state === "paused" ? "编辑权限已暂停，当前只读。" : "当前窗口只读，自动保存已暂停。"
-  return <div className={`workspace-notice ${state === "conflict" || state === "unavailable" ? "is-error" : "is-info"}`} role={state === "conflict" || state === "unavailable" ? "alert" : "status"}>
-    <span title={text}>{text}</span>{onShowSave && <button type="button" onClick={onShowSave}>查看保存</button>}
-  </div>
+  return { text, severity: state === "conflict" || state === "unavailable" ? "error" : "info" }
+}
+
+export function SaveAttentionIndicator({ attention }: { attention: SaveAttention | null }) {
+  return attention ? <InfoTooltip label={attention.text} text={attention.text}
+    buttonProps={{ className: `info-tooltip-trigger save-attention is-${attention.severity}` }}>!</InfoTooltip> : null
 }
